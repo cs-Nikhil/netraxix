@@ -1,0 +1,17 @@
+{
+    "original_row_count": 100000,
+    "after_dropna": 100000,
+    "after_drop_duplicates": 100000,
+    "after_ip_validation": 100000,
+    "after_port_validation": 100000,
+    "after_protocol_validation": 100000,
+    "after_timestamp_validation": 100000,
+    "after_numerical_validation": 100000,
+    "final_row_count": 100000,
+    "removed_rows": 0,
+    "label_distribution": {
+        "Normal": 66094,
+        "Anomaly": 21954,
+        "Potential_Lateral_Movement": 11952
+    }
+}

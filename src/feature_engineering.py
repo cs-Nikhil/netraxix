@@ -1,0 +1,160 @@
+import os
+import pandas as pd
+import numpy as np
+
+import ipaddress
+
+def identify_target_type(ip):
+    try:
+        ip_clean = str(ip).strip()
+        # Recognize any RFC 1918 private IPv4/IPv6 address as an internal network target
+        if ipaddress.ip_address(ip_clean).is_private:
+            return 1
+    except Exception:
+        pass
+    try:
+        last_octet = int(str(ip).strip().split('.')[-1])
+        if (10 <= last_octet <= 39) or (45 <= last_octet <= 60):
+            return 1 
+        else:
+            return 0 
+    except:
+        return 0
+
+def is_off_hours(dt):
+    if dt.hour < 8 or dt.hour >= 18:
+        return 1
+    return 0
+
+def _fast_unique(x):
+    if len(x) > 1000:
+        return float(len(set(x[-1000:])))
+    return float(len(set(x)))
+
+def generate_behavioral_features(df):
+    df = df.copy()
+    
+    leaky_cols = ['Unique_Destinations_1h', 'Unique_Ports_1h']
+    df = df.drop(columns=[c for c in leaky_cols if c in df.columns], errors='ignore')
+
+    if 'Batch_ID' not in df.columns:
+        df['Batch_ID'] = 1
+
+    df['Timestamp'] = pd.to_datetime(df['Timestamp'])
+    df = df.sort_values(by=['Batch_ID', 'Source_IP', 'Timestamp']).reset_index(drop=True)
+
+    print("Pre-calculating row-level flags...")
+    df['Is_Workstation_Target'] = df['Destination_IP'].apply(identify_target_type)
+    df['Off_Hours_Activity'] = df['Timestamp'].apply(is_off_hours)
+    
+    # We must use numeric columns for pandas rolling.apply()
+    df['Dst_IP_Encoded'] = df['Destination_IP'].astype('category').cat.codes
+    df['Dst_Port_Encoded'] = df['Destination_Port'].astype('category').cat.codes
+    
+    print("Identifying new behavioral patterns...")
+    df['Dst_IP_First_Seen'] = (~df.duplicated(subset=['Batch_ID', 'Source_IP', 'Destination_IP'])).astype(int)
+    df['Dst_Port_First_Seen'] = (~df.duplicated(subset=['Batch_ID', 'Source_IP', 'Destination_Port'])).astype(int)
+
+    df = df.set_index('Timestamp')
+    
+    print("Computing 15-minute rolling window features (this may take a moment)...")
+    grouped = df.groupby(['Batch_ID', 'Source_IP'])
+    
+    # 1. Connection_Count (15m)
+    # Using 'Dst_IP_Encoded' since it's numeric, count is fine
+    df['Connection_Count_15m'] = grouped['Dst_IP_Encoded'].rolling('15min').count().reset_index(level=[0,1], drop=True)
+    
+    # 2. Unique_Destinations (15m) - fast rolling unique
+    df['Unique_Destinations_15m'] = grouped['Dst_IP_Encoded'].rolling('15min').apply(_fast_unique, raw=True).reset_index(level=[0,1], drop=True)
+    
+    # 4. Unique_Ports (15m) - fast rolling unique
+    df['Unique_Ports_15m'] = grouped['Dst_Port_Encoded'].rolling('15min').apply(_fast_unique, raw=True).reset_index(level=[0,1], drop=True)
+
+    # 3. New_Destinations (15m)
+    df['New_Destinations_15m'] = grouped['Dst_IP_First_Seen'].rolling('15min').sum().reset_index(level=[0,1], drop=True)
+    
+    # 5. New_Ports (15m)
+    df['New_Ports_15m'] = grouped['Dst_Port_First_Seen'].rolling('15min').sum().reset_index(level=[0,1], drop=True)
+
+    # 6. Internal_Connection_Count (15m)
+    df['Internal_Connection_Count_15m'] = grouped['Is_Workstation_Target'].rolling('15min').sum().reset_index(level=[0,1], drop=True)
+
+    # 7. Connection_Frequency (15m)
+    df['Connection_Frequency_15m'] = df['Connection_Count_15m'] / 900.0
+
+    # 8. Average_Flow_Duration (15m)
+    df['Average_Flow_Duration_15m'] = grouped['Flow_Duration'].rolling('15min').mean().reset_index(level=[0,1], drop=True)
+
+    # 9. Average_Bytes (15m)
+    df['Average_Bytes_15m'] = grouped['Total_Bytes'].rolling('15min').mean().reset_index(level=[0,1], drop=True)
+
+    # 10. Average_Packets (15m)
+    df['Average_Packets_15m'] = grouped['Total_Packets'].rolling('15min').mean().reset_index(level=[0,1], drop=True)
+
+    # 11. Bytes_per_Second (15m)
+    total_bytes_15m = grouped['Total_Bytes'].rolling('15min').sum().reset_index(level=[0,1], drop=True)
+    df['Bytes_per_Second_15m'] = total_bytes_15m / 900.0
+
+    # 12. Packets_per_Second (15m)
+    total_pkts_15m = grouped['Total_Packets'].rolling('15min').sum().reset_index(level=[0,1], drop=True)
+    df['Packets_per_Second_15m'] = total_pkts_15m / 900.0
+
+    # 13. Destination_Diversity (15m)
+    df['Destination_Diversity_15m'] = np.where(df['Connection_Count_15m'] > 0, 
+                                               df['Unique_Destinations_15m'] / df['Connection_Count_15m'], 0)
+
+    # 14. Port_Diversity (15m)
+    df['Port_Diversity_15m'] = np.where(df['Connection_Count_15m'] > 0, 
+                                        df['Unique_Ports_15m'] / df['Connection_Count_15m'], 0)
+
+    # 16. Destination_Change_Rate (15m)
+    df['Destination_Change_Rate_15m'] = np.where(df['Unique_Destinations_15m'] > 0, 
+                                                 df['New_Destinations_15m'] / df['Unique_Destinations_15m'], 0)
+
+    df = df.reset_index()
+    
+    # Drop temp columns
+    df = df.drop(columns=['Dst_IP_Encoded', 'Dst_Port_Encoded', 'Dst_IP_First_Seen', 'Dst_Port_First_Seen'])
+    
+    # Fill NAs generated by rolling logic (e.g. at the start of groups) with 0
+    new_cols = [
+        'Connection_Count_15m', 'Unique_Destinations_15m', 'Unique_Ports_15m',
+        'New_Destinations_15m', 'New_Ports_15m', 'Internal_Connection_Count_15m',
+        'Connection_Frequency_15m', 'Average_Flow_Duration_15m', 'Average_Bytes_15m',
+        'Average_Packets_15m', 'Bytes_per_Second_15m', 'Packets_per_Second_15m',
+        'Destination_Diversity_15m', 'Port_Diversity_15m', 'Destination_Change_Rate_15m'
+    ]
+    df[new_cols] = df[new_cols].fillna(0)
+    
+    return df
+
+def main():
+    input_path = r"e:\Desktop\paid\data\processed\processed_dataset.csv"
+    output_path = r"e:\Desktop\paid\data\processed\engineered_dataset.csv"
+    
+    print(f"Loading {input_path}...")
+    df = pd.read_csv(input_path)
+    
+    original_cols = len(df.columns)
+    
+    print("Executing Behavioral Feature Engineering...")
+    df_engineered = generate_behavioral_features(df)
+    
+    new_cols = len(df_engineered.columns)
+    
+    print(f"Original Columns: {original_cols}")
+    print(f"Engineered Columns: {new_cols}")
+    
+    print(f"Saving engineered dataset to {output_path}...")
+    df_engineered.to_csv(output_path, index=False)
+    
+    sample_cols = [
+        'Source_IP', 'Timestamp', 'Connection_Count_15m', 'Unique_Destinations_15m',
+        'New_Destinations_15m', 'Internal_Connection_Count_15m', 'Port_Diversity_15m', 'Label'
+    ]
+    df_engineered[sample_cols].head(10).to_csv(r"e:\Desktop\paid\data\processed\engineered_sample.csv", index=False)
+
+    print("Phase 3 Complete.")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,308 @@
+<div class="page-container">
+  <header class="page-header">
+    <div>
+      <div class="eyebrow">SOC / NETWORK TELEMETRY</div>
+      <h2>Host Communication Graph</h2>
+      <p class="subtitle">Directed East-West communication topology with force-directed layout and interactive host investigation.</p>
+    </div>
+    <div class="header-actions">
+      <!-- Mode Toggle -->
+      <div class="view-mode-toggle">
+        <button [class.active]="viewMode === 'network'" (click)="setViewMode('network')">Network View</button>
+        <button [class.active]="viewMode === 'topConnections'" (click)="setViewMode('topConnections')">Top Connections Mode</button>
+      </div>
+
+      <div class="metric"><strong>{{ visibleNodes.length }}</strong><span>hosts</span></div>
+      <div class="metric"><strong>{{ visibleEdges.length }}</strong><span>flows</span></div>
+      <label class="sample-control">Sample
+        <select [(ngModel)]="sampleLimit" (change)="loadData()">
+          <option [ngValue]="100">100</option>
+          <option [ngValue]="300">300</option>
+          <option [ngValue]="500">500</option>
+          <option [ngValue]="1000">1000</option>
+        </select>
+      </label>
+      <button class="btn btn-secondary" (click)="loadData()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <section class="graph-card">
+    <!-- Compact Toolbar Controls -->
+    <div class="graph-toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input [(ngModel)]="searchTerm" (keyup.enter)="onSearch()" placeholder="Search IP..." aria-label="Search IP" />
+        <button *ngIf="searchTerm" class="clear-search" (click)="searchTerm=''; onSearch()">×</button>
+      </div>
+
+      <label>Protocol
+        <select [(ngModel)]="protocolFilter" (change)="onFilterChange()">
+          <option>All</option>
+          <option *ngFor="let protocol of availableProtocols">{{ protocol }}</option>
+        </select>
+      </label>
+
+      <label>Host type
+        <select [(ngModel)]="hostTypeFilter" (change)="onFilterChange()">
+          <option>All</option>
+          <option>Internal</option>
+          <option>Server</option>
+          <option>External</option>
+          <option>Suspicious</option>
+        </select>
+      </label>
+
+      <label>Status
+        <select [(ngModel)]="statusFilter" (change)="onFilterChange()">
+          <option>All</option>
+          <option>Normal</option>
+          <option>Suspicious</option>
+        </select>
+      </label>
+
+      <label>Connections
+        <select [(ngModel)]="densityFilter" (change)="onFilterChange()">
+          <option value="all">All</option>
+          <option value="top10">Top 10</option>
+          <option value="top25">Top 25</option>
+          <option value="top50">Top 50</option>
+          <option value="highActivity">High Activity</option>
+          <option value="suspiciousOnly">Suspicious Only</option>
+        </select>
+      </label>
+
+      <div class="toolbar-actions">
+        <button *ngIf="selectedNode" class="btn btn-focus" (click)="focusSelectedNode()">Focus Selected</button>
+        <button class="btn btn-ghost" (click)="fitGraph()">Fit graph</button>
+        <button class="btn btn-ghost" (click)="resetView()">Reset view</button>
+      </div>
+    </div>
+
+    <!-- Main Graph Layout -->
+    <div class="graph-layout">
+      <!-- Interactive SVG Network Stage -->
+      <div class="network-stage"
+           (wheel)="onWheel($event)"
+           (mousedown)="startPan($event)"
+           (mousemove)="movePan($event)"
+           (mouseup)="endPan()"
+           (mouseleave)="endPan()">
+
+        <div class="stage-label">
+          <span class="live-dot"></span> LIVE SAMPLE
+          <span class="stage-muted">/ {{ events.length }} events loaded</span>
+          <span *ngIf="viewMode === 'topConnections'" class="mode-tag">TOP CONNECTIONS MODE</span>
+        </div>
+
+        <div *ngIf="loading" class="loading-state">
+          <span class="spinner"></span> Building topology…
+        </div>
+
+        <svg viewBox="0 0 1000 580" role="img" aria-label="Interactive host communication graph">
+          <defs>
+            <marker id="arrow-normal" viewBox="0 0 10 10" refX="16" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5278"></path>
+            </marker>
+            <marker id="arrow-alert" viewBox="0 0 10 10" refX="16" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#f05c68"></path>
+            </marker>
+            <marker id="arrow-focus" viewBox="0 0 10 10" refX="16" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa"></path>
+            </marker>
+          </defs>
+
+          <g [attr.transform]="'translate(' + panX + ' ' + panY + ') scale(' + zoom + ')'">
+            <!-- Edges (Aggregated Host-to-Host Relationships) -->
+            <g class="edges">
+              <path *ngFor="let edge of visibleEdges; trackBy: trackEdge"
+                    [attr.d]="edgePath(edge)"
+                    [attr.stroke]="edgeStroke(edge)"
+                    [attr.stroke-width]="edgeWidth(edge)"
+                    [attr.opacity]="edgeOpacity(edge)"
+                    [class.edge-alert]="edge.suspicious"
+                    [attr.marker-end]="edge.suspicious ? 'url(#arrow-alert)' : (isNodeNeighbor(edge.source) || isNodeNeighbor(edge.target) ? 'url(#arrow-focus)' : 'url(#arrow-normal)')"
+                    (mouseenter)="showEdgeTooltip(edge, $event)"
+                    (mousemove)="showEdgeTooltip(edge, $event)"
+                    (mouseleave)="hideTooltip()">
+              </path>
+            </g>
+
+            <!-- Nodes -->
+            <g class="nodes">
+              <g *ngFor="let node of visibleNodes; trackBy: trackNode"
+                 class="node"
+                 [class.dimmed]="isNodeDimmed(node)"
+                 [class.focused]="isNodeSelected(node) || isNodeHovered(node)"
+                 [class.neighbor]="isNodeNeighbor(node.id)"
+                 (click)="selectNode(node)"
+                 (mousedown)="startNodeDrag(node, $event)"
+                 (mouseenter)="showNodeTooltip(node, $event)"
+                 (mousemove)="showNodeTooltip(node, $event)"
+                 (mouseleave)="hideTooltip()">
+
+                <!-- Primary Node Circle -->
+                <circle [attr.cx]="node.x"
+                        [attr.cy]="node.y"
+                        [attr.r]="nodeRadius(node)"
+                        [ngClass]="nodeClass(node)">
+                </circle>
+
+                <!-- Contextual Labels (Only visible on hover/select/neighbor/high degree) -->
+                <text *ngIf="shouldShowNodeLabel(node)"
+                      class="node-label"
+                      [attr.x]="node.x"
+                      [attr.y]="node.y + nodeRadius(node) + 13"
+                      text-anchor="middle">
+                  {{ node.id }}
+                </text>
+              </g>
+            </g>
+          </g>
+        </svg>
+
+        <!-- Hover Tooltip for Nodes -->
+        <div *ngIf="hoveredNode" class="node-tooltip" [style.left.px]="tooltipX" [style.top.px]="tooltipY">
+          <div class="tooltip-ip mono">{{ hoveredNode.id }}</div>
+          <div class="tooltip-type">{{ hoveredNode.type }} host <span *ngIf="hoveredNode.suspicious">· suspicious</span></div>
+          <div class="tooltip-grid">
+            <span>Connections</span><strong>{{ hoveredNode.degree }}</strong>
+            <span>Inbound</span><strong>{{ hoveredNode.inbound }}</strong>
+            <span>Outbound</span><strong>{{ hoveredNode.outbound }}</strong>
+          </div>
+          <div class="tooltip-row" *ngIf="hoveredNode.protocols.length">
+            <span>Protocols</span><strong>{{ hoveredNode.protocols.join(', ') }}</strong>
+          </div>
+        </div>
+
+        <!-- Hover Tooltip for Edges (Flow Aggregation Information) -->
+        <div *ngIf="hoveredEdge" class="edge-tooltip" [style.left.px]="tooltipX" [style.top.px]="tooltipY">
+          <div class="tooltip-title mono">{{ hoveredEdge.source }} ➔ {{ hoveredEdge.target }}</div>
+          <div class="tooltip-grid">
+            <span>Aggregated Flows</span><strong>{{ hoveredEdge.count }} flows</strong>
+            <span>Protocols</span><strong>{{ hoveredEdge.protocols.join(', ') || 'TCP' }}</strong>
+            <span *ngIf="hoveredEdge.ports.length">Target Ports</span><strong *ngIf="hoveredEdge.ports.length">{{ hoveredEdge.ports.slice(0,4).join(', ') }}</strong>
+          </div>
+        </div>
+
+        <!-- Canvas Zoom Controls -->
+        <div class="zoom-controls">
+          <button (click)="zoomIn()" aria-label="Zoom in">+</button>
+          <span>{{ zoom * 100 | number:'1.0-0' }}%</span>
+          <button (click)="zoomOut()" aria-label="Zoom out">−</button>
+        </div>
+      </div>
+
+      <!-- Right Side Details & Neighborhood Investigation Panel -->
+      <aside class="details-panel" [class.empty]="!selectedNode">
+        <ng-container *ngIf="selectedNode; else emptyDetails">
+          <div class="panel-kicker">SELECTED HOST</div>
+          <div class="selected-heading">
+            <span class="status-pip" [class.alert]="selectedNode.suspicious"></span>
+            <span class="mono">{{ selectedNode.id }}</span>
+            <button class="close-panel" (click)="clearSelection()">×</button>
+          </div>
+
+          <div class="host-badge" [ngClass]="'badge-' + selectedNode.type.toLowerCase()">
+            {{ selectedNode.type }} host <span *ngIf="selectedNode.suspicious">· flagged</span>
+          </div>
+
+          <div class="stat-grid">
+            <div><strong>{{ selectedNode.degree }}</strong><span>Connections</span></div>
+            <div><strong>{{ selectedNode.inbound }}</strong><span>Inbound</span></div>
+            <div><strong>{{ selectedNode.outbound }}</strong><span>Outbound</span></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-title">Communication profile</div>
+            <div class="info-row">
+              <span>Protocols</span>
+              <strong>{{ selectedNode.protocols.length ? selectedNode.protocols.join(', ') : '—' }}</strong>
+            </div>
+            <div class="info-row" *ngIf="selectedNode.ports.length">
+              <span>Destination ports</span>
+              <strong>{{ selectedNode.ports.slice(0, 6).join(', ') }}</strong>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-title">Neighborhood Highlight (Partners)</div>
+            <div *ngIf="!selectedPartners.length" class="muted">No connected partners in current view.</div>
+
+            <!-- Neighborhood Tree List -->
+            <div class="partner-tree">
+              <div class="partner-item" *ngFor="let partner of selectedPartners">
+                <span class="direction" [class.inbound]="partner.direction === 'Inbound'">
+                  {{ partner.direction === 'Outbound' ? '↗' : '↙' }}
+                </span>
+                <span class="mono partner-ip" [class.suspicious]="partner.suspicious">{{ partner.ip }}</span>
+                <span class="partner-badge" [ngClass]="'badge-' + partner.type.toLowerCase()">{{ partner.type }}</span>
+                <strong class="flow-count">{{ partner.count }} flows</strong>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+
+        <ng-template #emptyDetails>
+          <div class="empty-illustration">◉</div>
+          <h3>Select a host</h3>
+          <p>Click a host node to isolate its direct communication neighborhood, highlight connected partners, and inspect detailed metrics.</p>
+          <div class="hint">Hover any node or edge for quick flow details.</div>
+        </ng-template>
+      </aside>
+    </div>
+
+    <!-- Graph Footer & Legend -->
+    <div class="graph-footer">
+      <div class="legend">
+        <span class="legend-title">LEGEND</span>
+        <span><i class="legend-dot internal"></i>Internal</span>
+        <span><i class="legend-dot server"></i>Server</span>
+        <span><i class="legend-dot external"></i>External</span>
+        <span><i class="legend-dot suspicious"></i>Suspicious</span>
+        <span><i class="legend-line"></i>Normal flow</span>
+        <span><i class="legend-line heavy"></i>High activity</span>
+        <span class="arrow-key">→ direction</span>
+      </div>
+      <div class="graph-hint">Click to focus · drag node to move · scroll to zoom</div>
+    </div>
+  </section>
+
+  <!-- Timeline Filter Section -->
+  <section class="timeline-card" *ngIf="minTimestamp">
+    <div>
+      <div class="panel-kicker">TIME RANGE</div>
+      <strong>Inspect communication window</strong>
+      <p>Available from event timestamps in the current sample.</p>
+    </div>
+    <div class="time-inputs">
+      <label>From <input type="datetime-local" [(ngModel)]="fromTimestamp" (change)="onFilterChange()" /></label>
+      <span>→</span>
+      <label>To <input type="datetime-local" [(ngModel)]="toTimestamp" (change)="onFilterChange()" /></label>
+    </div>
+  </section>
+
+  <!-- Top Suspicious Hosts Summary Grid -->
+  <section class="section suspicious-section">
+    <div class="section-heading">
+      <div>
+        <div class="panel-kicker">RISK CONTEXT</div>
+        <h3>Top suspicious host nodes</h3>
+      </div>
+      <span class="section-note">Existing alert summary</span>
+    </div>
+
+    <div class="suspicious-grid">
+      <div class="host-card" *ngFor="let ip of topIps | slice:0:6">
+        <div class="host-icon">!</div>
+        <div class="host-info">
+          <div class="host-ip mono">{{ ip._id }}</div>
+          <div class="host-stats">
+            <span class="stat-tag red">{{ ip.Alert_Count }} alerts</span>
+            <span class="stat-tag amber">Max risk {{ ip.Max_Risk }}</span>
+          </div>
+        </div>
+      </div>
+      <div *ngIf="!topIps.length" class="muted">No suspicious host summary returned.</div>
+    </div>
+  </section>
+</div>

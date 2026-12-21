@@ -1,0 +1,159 @@
+<div class="login-page">
+  <div #vaultHost class="vault-canvas" [class.fallback]="webglFallback()"></div>
+  <div class="vault-vignette" aria-hidden="true"></div>
+  <div class="vault-grid-fallback" *ngIf="webglFallback()" aria-hidden="true"></div>
+
+  <a routerLink="/" class="back-link">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <span>Back to Overview</span>
+  </a>
+
+  <main class="login-shell">
+    <aside class="login-context" aria-hidden="true">
+      <div class="context-badge"><span class="pulse-dot"></span> NETRAXIS · PROTECTED SOC CONSOLE</div>
+      <h2>SEE BEYOND THE NETWORK.</h2>
+      <p>
+        Detect. Analyze. Investigate. Advanced Behavioral Intrusion Detection &amp;
+        Lateral Movement Intelligence.
+      </p>
+      <div class="context-specs">
+        <div>
+          <span class="spec-label">AUTHENTICATION</span>
+          <strong>Argon2id + HttpOnly Cookie</strong>
+        </div>
+        <div>
+          <span class="spec-label">PROTECTION</span>
+          <strong>CSRF &amp; Rate Limiting</strong>
+        </div>
+        <div>
+          <span class="spec-label">DATA ACCESS</span>
+          <strong>MongoDB Atlas Telemetry</strong>
+        </div>
+      </div>
+    </aside>
+
+    <section class="login-card" aria-labelledby="login-heading">
+      <div class="card-glow" aria-hidden="true"></div>
+
+      <div class="brand-lockup">
+        <div class="shield-badge" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M14 2.8L4.5 6.8v7.1c0 6.1 4.1 10.6 9.5 12.3 5.4-1.7 9.5-6.2 9.5-12.3V6.8L14 2.8z" stroke="url(#loginShield)" stroke-width="1.8" fill="rgba(0,229,255,0.12)" />
+            <circle cx="14" cy="13.2" r="2.2" fill="#00e5ff" />
+            <path d="M14 8.2v2.4M14 15.8v2.6M9.4 13.2h2M16.6 13.2h2" stroke="#67e8f9" stroke-width="1.4" stroke-linecap="round" />
+            <defs>
+              <linearGradient id="loginShield" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00e5ff" />
+                <stop offset="1" stop-color="#3b82f6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">NETRAXIS</div>
+          <div class="brand-sub">DETECT. ANALYZE. INVESTIGATE.</div>
+        </div>
+      </div>
+
+      <h1 id="login-heading">Welcome Back, Security Analyst.</h1>
+      <p class="subtitle">Authenticate to access NETRAXIS — Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence.</p>
+
+      <div *ngIf="sessionExpiredNotice()" class="notice-banner" role="status">
+        Your previous session expired or was revoked. Please sign in again to continue.
+      </div>
+
+      <div *ngIf="errorMessage()" class="error-banner" role="alert">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6" />
+          <path d="M10 6v4.6M10 13.6v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <span>{{ errorMessage() }}</span>
+      </div>
+
+      <form (ngSubmit)="submit()" novalidate autocomplete="on">
+        <div class="field-group">
+          <label for="username">Username</label>
+          <div class="input-wrap" [class.has-error]="usernameError()">
+            <svg viewBox="0 0 20 20" fill="none" class="field-icon" aria-hidden="true">
+              <circle cx="10" cy="6.8" r="3" stroke="currentColor" stroke-width="1.5" />
+              <path d="M4.2 16.2c.6-2.9 2.9-4.6 5.8-4.6s5.2 1.7 5.8 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              [(ngModel)]="username"
+              autocomplete="username"
+              placeholder="Enter username"
+              [disabled]="loading()"
+              required
+              maxlength="64"
+            />
+          </div>
+          <span *ngIf="usernameError()" class="field-error">{{ usernameError() }}</span>
+        </div>
+
+        <div class="field-group">
+          <label for="password">Password</label>
+          <div class="input-wrap" [class.has-error]="passwordError()">
+            <svg viewBox="0 0 20 20" fill="none" class="field-icon" aria-hidden="true">
+              <rect x="4" y="9" width="12" height="8" rx="2" stroke="currentColor" stroke-width="1.5" />
+              <path d="M7 9V6.5a3 3 0 116 0V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <input
+              id="password"
+              name="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              placeholder="Enter password"
+              [disabled]="loading()"
+              required
+              maxlength="256"
+            />
+            <button
+              type="button"
+              class="eye-btn"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+              [disabled]="loading()"
+            >
+              <svg *ngIf="!showPassword()" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M2.2 10S5 4.8 10 4.8 17.8 10 17.8 10 15 15.2 10 15.2 2.2 10 2.2 10z" stroke="currentColor" stroke-width="1.5" />
+                <circle cx="10" cy="10" r="2.3" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+              <svg *ngIf="showPassword()" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M3 3l14 14M8.5 5.1A6.6 6.6 0 0110 4.8c5 0 7.8 5.2 7.8 5.2a13.4 13.4 0 01-2.5 3.1M5.2 6.8A13.2 13.2 0 002.2 10S5 15.2 10 15.2c1.1 0 2.2-.2 3.1-.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <span *ngIf="passwordError()" class="field-error">{{ passwordError() }}</span>
+        </div>
+
+        <div class="options-row">
+          <label class="checkbox-label">
+            <input type="checkbox" name="rememberMe" [(ngModel)]="rememberMe" [disabled]="loading()" />
+            <span class="checkbox-box" aria-hidden="true"></span>
+            <span>Remember session for 7 days</span>
+          </label>
+        </div>
+
+        <button type="submit" class="submit-btn" [disabled]="loading()">
+          <span *ngIf="loading()" class="spinner" aria-hidden="true"></span>
+          <span>{{ loading() ? 'Authenticating…' : 'Sign In to Dashboard' }}</span>
+          <svg *ngIf="!loading()" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4.5 10h11M11 5.5l4.5 4.5L11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </form>
+
+      <div class="security-footer">
+        <span class="sec-dot"></span>
+        <span>HttpOnly Session · CSRF Protected · Rate Limited</span>
+      </div>
+    </section>
+  </main>
+</div>

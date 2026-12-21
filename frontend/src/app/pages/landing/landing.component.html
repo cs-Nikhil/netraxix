@@ -1,0 +1,286 @@
+<div #landingRoot class="landing">
+  <!-- Minimal Glass Navigation Bar -->
+  <header class="site-nav" [class.scrolled]="navScrolled()">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#hero" (click)="$event.preventDefault(); scrollToSection('hero')">
+        <span class="nav-shield" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M14 2.8L4.5 6.8v7.1c0 6.1 4.1 10.6 9.5 12.3 5.4-1.7 9.5-6.2 9.5-12.3V6.8L14 2.8z" stroke="url(#navShield)" stroke-width="1.8" fill="rgba(0,229,255,0.12)" />
+            <circle cx="14" cy="13.2" r="2.2" fill="#00e5ff" />
+            <defs>
+              <linearGradient id="navShield" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00e5ff" />
+                <stop offset="1" stop-color="#3b82f6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="nav-brand-text">
+          <strong>NETRAXIS</strong>
+          <small>DETECT. ANALYZE. INVESTIGATE.</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" [class.open]="mobileMenuOpen()" aria-label="Primary sections">
+        <button type="button" (click)="scrollToSection('challenge')">Threat Model</button>
+        <button type="button" (click)="scrollToSection('capabilities')">Capabilities</button>
+        <button type="button" (click)="scrollToSection('engine')">Engine</button>
+        <button type="button" (click)="scrollToSection('preview')">Platform Preview</button>
+        <a routerLink="/login" class="nav-cta">Sign In</a>
+      </nav>
+
+      <button
+        type="button"
+        class="mobile-toggle"
+        (click)="mobileMenuOpen.set(!mobileMenuOpen())"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        aria-label="Toggle navigation menu"
+      >
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SECTION 1: HERO — 3D DIGITAL CITY -->
+  <section id="hero" class="hero">
+    <div #heroCanvasHost class="hero-canvas" [class.fallback]="webglFallback()"></div>
+    <div class="hero-grid-fallback" *ngIf="webglFallback()" aria-hidden="true"></div>
+    <div class="hero-scrim" aria-hidden="true"></div>
+
+    <div class="container hero-content">
+      <div class="eyebrow hero-reveal">
+        <span class="eyebrow-dot"></span>
+        NETRAXIS · DETECT. ANALYZE. INVESTIGATE.
+      </div>
+
+      <h1 class="hero-title hero-reveal">
+        <span>SEE BEYOND THE NETWORK.</span>
+        <span class="accent-line">DETECT HIDDEN THREATS.</span>
+      </h1>
+
+      <p class="hero-subtitle hero-reveal">
+        Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence — built to
+        analyze network behavior, identify anomalies, investigate suspicious communication
+        patterns, and detect potential lateral movement across network environments.
+      </p>
+
+      <div class="hero-actions hero-reveal">
+        <button type="button" class="btn-ghost" (click)="scrollToSection('capabilities')">
+          Explore Capabilities
+        </button>
+        <a routerLink="/login" class="btn-primary">
+          <span>Access Security Dashboard</span>
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4.5 10h11M11 5.5l4.5 4.5L11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+      </div>
+
+      <div class="hero-stats hero-reveal">
+        <div class="stat-pill" *ngFor="let stat of heroStats">
+          <strong>{{ stat.value }}</strong>
+          <span>{{ stat.label }}</span>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="scroll-cue" (click)="scrollToSection('challenge')" aria-label="Scroll to threat challenge section">
+      <span></span>
+    </button>
+  </section>
+
+  <!-- SECTION 2: THE SECURITY CHALLENGE -->
+  <section id="challenge" class="section section-challenge">
+    <div class="container challenge-grid scroll-reveal">
+      <div class="challenge-copy">
+        <div class="section-kicker">THE SECURITY CHALLENGE</div>
+        <h2>Threats Don't Always Come From Outside.</h2>
+        <p>
+          Once an adversary gains an internal foothold, perimeter firewalls alone cannot reveal what
+          happens next. Attackers move silently east-west between workstations and internal servers,
+          blending into routine network traffic while probing unfamiliar hosts and administrative ports.
+        </p>
+        <p class="muted-copy">
+          NETRAXIS models how each host normally communicates, spotlighting sudden fan-out
+          behavior, unusual internal connection bursts, and unexpected host-to-host pivoting before
+          critical assets are reached.
+        </p>
+
+        <div class="legend-cards">
+          <div class="legend-item normal">
+            <i class="swatch blue"></i>
+            <div>
+              <strong>Normal Communication</strong>
+              <span>Expected client-to-server traffic matching historical host baselines.</span>
+            </div>
+          </div>
+          <div class="legend-item threat">
+            <i class="swatch red"></i>
+            <div>
+              <strong>Suspicious East-West Flow</strong>
+              <span>Novel internal hops, port anomalies, and rapid pivoting sequences.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="challenge-visual">
+        <div class="holo-frame">
+          <div class="holo-bar">
+            <span class="holo-title"><i class="live-dot"></i> East-West Traffic Simulation</span>
+            <div class="mode-switch" role="group" aria-label="Simulation view mode">
+              <button type="button" [class.active]="challengeMode() === 'both'" (click)="setChallengeMode('both')">All</button>
+              <button type="button" [class.active]="challengeMode() === 'normal'" (click)="setChallengeMode('normal')">Normal</button>
+              <button type="button" [class.active]="challengeMode() === 'lateral'" (click)="setChallengeMode('lateral')">Lateral</button>
+            </div>
+          </div>
+          <div #challengeCanvasHost class="challenge-canvas"></div>
+          <div class="holo-foot">
+            <span>Blue: baseline flows</span>
+            <span>Crimson: suspicious pivot vectors</span>
+            <span>Move pointer to orbit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CORE CAPABILITIES -->
+  <section id="capabilities" class="section section-capabilities">
+    <div class="container">
+      <div class="section-head scroll-reveal">
+        <div class="section-kicker">CORE CAPABILITIES</div>
+        <h2>Purpose-Built Modules for Behavioral Defense.</h2>
+        <p>Four integrated analyst surfaces working atop one unified detection pipeline and MongoDB telemetry store.</p>
+      </div>
+
+      <div class="cap-grid">
+        <article
+          *ngFor="let card of capabilities"
+          class="cap-card"
+          [ngClass]="'accent-' + card.accent"
+          (pointermove)="onCardTilt($event)"
+          (pointerleave)="resetCardTilt($event)"
+        >
+          <div class="cap-spotlight" aria-hidden="true"></div>
+          <div class="cap-kicker">{{ card.kicker }}</div>
+          <app-capability-visual [kind]="card.id"></app-capability-visual>
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.description }}</p>
+          <ul>
+            <li *ngFor="let point of card.points">{{ point }}</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: HOW THE DETECTION ENGINE WORKS -->
+  <section id="engine" class="section section-engine">
+    <div class="container">
+      <div class="section-head scroll-reveal">
+        <div class="section-kicker">DETECTION ARCHITECTURE</div>
+        <h2>From Network Traffic to Security Intelligence.</h2>
+        <p>Every flow traverses the exact five-stage pipeline powering both historical ingestion and isolated CSV analysis.</p>
+      </div>
+
+      <div class="pipeline-track" role="tablist" aria-label="Detection pipeline stages">
+        <div class="pipeline-stream" aria-hidden="true">
+          <span class="stream-pulse p1"></span>
+          <span class="stream-pulse p2"></span>
+        </div>
+
+        <button
+          *ngFor="let stage of pipelineStages; let i = index"
+          type="button"
+          class="pipe-node"
+          [class.active]="activeStageIndex() === i"
+          (click)="selectPipelineStage(i)"
+          (mouseenter)="activeStageIndex.set(i)"
+          [attr.aria-selected]="activeStageIndex() === i"
+          role="tab"
+        >
+          <span class="pipe-index">{{ stage.step }}</span>
+          <strong>{{ stage.title }}</strong>
+          <small>{{ stage.summary }}</small>
+        </button>
+      </div>
+
+      <div class="stage-detail scroll-reveal" role="tabpanel">
+        <div class="stage-detail-left">
+          <span class="stage-tag">STAGE {{ activeStage.step }}</span>
+          <h3>{{ activeStage.title }}</h3>
+          <p>{{ activeStage.details }}</p>
+        </div>
+        <div class="stage-detail-right">
+          <span class="spec-kicker">IMPLEMENTED IN</span>
+          <code>{{ activeStage.module }}</code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: ACTUAL PRODUCT PREVIEW -->
+  <section id="preview" class="section section-preview">
+    <div class="container">
+      <div class="section-head scroll-reveal">
+        <div class="section-kicker">ACTUAL PRODUCT PREVIEW</div>
+        <h2>Real Telemetry. Real Analyst Console.</h2>
+        <p>Unmodified screenshots captured directly from the live NETRAXIS dashboard, alert feed, network graph, and CSV workbench.</p>
+      </div>
+
+      <app-product-preview
+        [previews]="previews"
+        (zoom)="openPreviewZoom($event)"
+      ></app-product-preview>
+    </div>
+  </section>
+
+  <!-- SECTION 6: FINAL CALL TO ACTION -->
+  <section class="section section-cta">
+    <div class="container">
+      <div class="cta-panel scroll-reveal">
+        <div class="cta-orb" aria-hidden="true"></div>
+        <div class="section-kicker">READY FOR INVESTIGATION</div>
+        <h2>YOUR NETWORK. YOUR VISIBILITY. YOUR SECURITY.</h2>
+        <p>
+          Explore network behavior, investigate suspicious activity, and gain deeper visibility into
+          your security environment.
+        </p>
+        <a routerLink="/login" class="btn-primary btn-lg">
+          <span>Access NETRAXIS</span>
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4.5 10h11M11 5.5l4.5 4.5L11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>NETRAXIS</strong>
+        <span>SEE BEYOND THE NETWORK. · Detect. Analyze. Investigate. · Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence.</span>
+      </div>
+      <div class="footer-links">
+        <button type="button" (click)="scrollToSection('challenge')">Threat Model</button>
+        <button type="button" (click)="scrollToSection('capabilities')">Capabilities</button>
+        <button type="button" (click)="scrollToSection('engine')">Pipeline</button>
+        <button type="button" (click)="scrollToSection('preview')">Preview</button>
+        <a routerLink="/login">Analyst Login</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-resolution Screenshot Lightbox -->
+  <div *ngIf="zoomedPreview() as shot" class="lightbox" (click)="closePreviewZoom()" role="dialog" aria-modal="true">
+    <div class="lightbox-body" (click)="$event.stopPropagation()">
+      <div class="lightbox-bar">
+        <span>{{ shot.title }} · <code>{{ shot.route }}</code></span>
+        <button type="button" (click)="closePreviewZoom()" aria-label="Close preview">✕</button>
+      </div>
+      <img [src]="shot.image" [alt]="shot.title + ' full view'" />
+    </div>
+  </div>
+</div>

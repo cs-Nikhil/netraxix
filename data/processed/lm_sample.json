@@ -1,0 +1,10 @@
+{
+    "source_ip": "192.168.1.10",
+    "is_lm": true,
+    "score": 42.5,
+    "reasons": [
+        "ML anomaly detector flagged unusual structural traffic patterns.",
+        "Destination 192.168.1.47 was never contacted during the baseline period.",
+        "High East-West lateral traffic: 1.0 internal connections (normally 0.0)."
+    ]
+}

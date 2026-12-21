@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: netraxis-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGO_DB_NAME
+        value: ids_project
+      - key: MONGO_TIMEOUT_MS
+        value: "10000"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_COOKIE_SAMESITE
+        value: lax
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO

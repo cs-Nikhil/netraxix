@@ -1,0 +1,43 @@
+{
+    "threshold": 0.06738579260994093,
+    "confusion_matrix": {
+        "TN": 5404,
+        "FP": 270,
+        "FN": 13243,
+        "TP": 1092
+    },
+    "TN": 5404,
+    "FP": 270,
+    "FN": 13243,
+    "TP": 1092,
+    "precision": 0.801762114537445,
+    "recall": 0.07617718869898848,
+    "f1_score": 0.13913486653500667,
+    "accuracy": 0.3246539057424159,
+    "false_positive_rate": 0.04758547761720127,
+    "false_negative_rate": 0.9238228113010115,
+    "validation_metrics": {
+        "threshold": 0.06738579260994093,
+        "confusion_matrix": {
+            "TN": 4437,
+            "FP": 223,
+            "FN": 13554,
+            "TP": 1786
+        },
+        "TN": 4437,
+        "FP": 223,
+        "FN": 13554,
+        "TP": 1786,
+        "precision": 0.8889995022399204,
+        "recall": 0.11642764015645371,
+        "f1_score": 0.20589082944261916,
+        "accuracy": 0.31115,
+        "false_positive_rate": 0.047854077253218885,
+        "false_negative_rate": 0.8835723598435463
+    },
+    "split_sizes": {
+        "train": 59991,
+        "validation": 20000,
+        "test": 20009
+    }
+}

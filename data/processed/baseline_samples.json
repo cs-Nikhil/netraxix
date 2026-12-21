@@ -1,0 +1,25 @@
+{
+    "normal_example": {
+        "score": 0.0,
+        "severity": "LOW",
+        "reasons": [],
+        "Timestamp": "2026-09-05 10:43:30",
+        "Source_IP": "192.168.1.10",
+        "Destination_IP": "192.168.1.40",
+        "Destination_Port": 80,
+        "Label": "Normal"
+    },
+    "high_deviation_example": {
+        "score": 7.0,
+        "severity": "HIGH",
+        "reasons": [
+            "Port 139 is unusual for this host.",
+            "Average_Bytes_15m (51430.00) deviated significantly from baseline median (13750.00)."
+        ],
+        "Timestamp": "2026-09-07 08:43:30",
+        "Source_IP": "192.168.1.10",
+        "Destination_IP": "192.168.1.2",
+        "Destination_Port": 139,
+        "Label": "Anomaly"
+    }
+}

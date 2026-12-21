@@ -1,0 +1,102 @@
+<div class="page-container">
+  <div class="page-header">
+    <h2>📊 Security Analytics & System Overview</h2>
+    <button class="btn btn-secondary btn-sm" (click)="loadData()">🔄 Refresh Analytics</button>
+  </div>
+
+  <!-- KPI Cards Grid -->
+  <section class="section">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-header">Total Events</div>
+        <div class="kpi-value">{{ kpis ? (kpis.total_events | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">Processed Flow Records</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">Normal Events</div>
+        <div class="kpi-value text-green">{{ kpis ? (kpis.normal_events | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">Baseline Traffic</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">Anomalies</div>
+        <div class="kpi-value text-amber">{{ kpis ? (kpis.anomalies | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">ML Structural Outliers</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">Potential LM Alerts</div>
+        <div class="kpi-value text-red">{{ kpis ? (kpis.lm_alerts | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">East-West Pivoting</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">High / Critical Alerts</div>
+        <div class="kpi-value text-purple">{{ kpis ? (kpis.high_critical_alerts | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">Risk Score &ge; 50</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">Suspicious Hosts</div>
+        <div class="kpi-value text-cyan">{{ kpis ? (kpis.suspicious_hosts | number) : (loading ? 'Loading...' : '—') }}</div>
+        <div class="kpi-sub">Unique Flagged IPs</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Charts Grid -->
+  <section class="section">
+    <div class="charts-grid-top">
+      <!-- Event & Alert Timeline -->
+      <div class="chart-card chart-wide">
+        <div class="card-header-row">
+          <h3>Event & Alert Timelines</h3>
+          <div class="timeline-toggle">
+            <button class="toggle-btn" [class.active]="timelineResolution === 'hourly'" (click)="setTimelineResolution('hourly')">Hourly</button>
+            <button class="toggle-btn" [class.active]="timelineResolution === 'daily'" (click)="setTimelineResolution('daily')">Daily</button>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas #timelineCanvas></canvas>
+        </div>
+      </div>
+      <!-- Risk Distribution -->
+      <div class="chart-card">
+        <h3>Risk Level Distribution</h3>
+        <div class="chart-container">
+          <canvas #riskCanvas></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <!-- Top Suspicious IPs -->
+      <div class="chart-card">
+        <h3>Top Suspicious Source IPs</h3>
+        <div class="chart-container">
+          <canvas #topIpsCanvas></canvas>
+        </div>
+      </div>
+
+      <!-- Destination Analysis -->
+      <div class="chart-card">
+        <h3>Destination Host Analysis (Top Targets)</h3>
+        <div class="chart-container">
+          <canvas #destCanvas></canvas>
+        </div>
+      </div>
+
+      <!-- Protocol Distribution -->
+      <div class="chart-card">
+        <h3>Protocol Distribution</h3>
+        <div class="chart-container">
+          <canvas #protoCanvas></canvas>
+        </div>
+      </div>
+
+      <!-- Port Distribution -->
+      <div class="chart-card">
+        <h3>Target Port Distribution</h3>
+        <div class="chart-container">
+          <canvas #portCanvas></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

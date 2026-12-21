@@ -1,0 +1,22 @@
+# Secrets and local environments
+.env
+.env.*
+!.env.example
+.venv/
+.git/
+.gitignore
+
+# Frontend and local artifacts
+frontend/
+data/
+dataset/
+analysis_output/
+tests/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+src.zip
+*.md
+Dockerfile
+render.yaml
+Procfile

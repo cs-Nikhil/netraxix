@@ -1,0 +1,82 @@
+<ng-container *ngIf="isPublicRoute(); else dashboardShell">
+  <router-outlet></router-outlet>
+</ng-container>
+
+<ng-template #dashboardShell>
+  <div class="shell-container" [class.collapsed]="sidebarCollapsed">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon">🛡️</span>
+        <div class="brand-text" *ngIf="!sidebarCollapsed">
+          <span class="brand-title">NETRAXIS</span>
+          <span class="brand-sub">Detect. Analyze. Investigate.</span>
+        </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a routerLink="/dashboard" routerLinkActive="active" class="nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label" *ngIf="!sidebarCollapsed">Analytics Overview</span>
+        </a>
+
+        <a routerLink="/alerts" routerLinkActive="active" class="nav-item">
+          <span class="nav-icon">🚨</span>
+          <span class="nav-label" *ngIf="!sidebarCollapsed">Security Alert Feed</span>
+          <span class="nav-badge" *ngIf="!sidebarCollapsed">LIVE</span>
+        </a>
+
+        <a routerLink="/network" routerLinkActive="active" class="nav-item">
+          <span class="nav-icon">🕸️</span>
+          <span class="nav-label" *ngIf="!sidebarCollapsed">Network Topology</span>
+        </a>
+
+        <a routerLink="/csv-analysis" routerLinkActive="active" class="nav-item">
+          <span class="nav-icon">⇧</span>
+          <span class="nav-label" *ngIf="!sidebarCollapsed">CSV Analysis</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer" *ngIf="!sidebarCollapsed">
+        <div class="status-indicator">
+          <span class="dot dot-green"></span>
+          <span>MongoDB Active</span>
+        </div>
+        <div class="status-indicator">
+          <span class="dot dot-blue"></span>
+          <span>FastAPI v1.0 Online</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="toggle-btn" (click)="toggleSidebar()">☰</button>
+          <span class="app-tag">NETRAXIS · Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence</span>
+        </div>
+
+        <div class="topbar-right">
+          <span class="status-tag">REST API: <code>{{ apiHostLabel }}</code></span>
+          <span class="analyst-pill" *ngIf="auth.user() as user">{{ user.username }}</span>
+          <button
+            type="button"
+            class="logout-btn"
+            *ngIf="auth.isAuthenticated()"
+            [disabled]="loggingOut()"
+            (click)="signOut()"
+          >
+            {{ loggingOut() ? 'Signing out…' : 'Sign Out' }}
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <router-outlet></router-outlet>
+      </main>
+    </div>
+  </div>
+</ng-template>
