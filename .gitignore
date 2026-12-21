@@ -4,11 +4,13 @@
 !.env.example
 
 # Python
-__pycache__/
+**/__pycache__/
 *.py[cod]
 .venv/
-.pytest_cache/
+backend/.venv/
+**/.pytest_cache/
 tests/.cache/
+backend/tests/.cache/
 
 # Node / Angular
 frontend/node_modules/

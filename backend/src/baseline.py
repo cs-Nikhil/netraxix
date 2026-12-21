@@ -145,7 +145,9 @@ def build_and_evaluate(df, train_fraction=0.3):
     return baselines, pd.DataFrame(evaluations)
 
 def main():
-    input_path = r"e:\Desktop\paid\data\processed\engineered_dataset.csv"
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    processed_dir = os.path.join(backend_dir, "data", "processed")
+    input_path = os.path.join(processed_dir, "engineered_dataset.csv")
     print(f"Loading engineered dataset from {input_path}...")
     df = pd.read_csv(input_path)
     
@@ -156,7 +158,7 @@ def main():
     baselines, results_df = build_and_evaluate(df, train_fraction=0.3)
     
     # Save results
-    output_path = r"e:\Desktop\paid\data\processed\baseline_evaluation_results.csv"
+    output_path = os.path.join(processed_dir, "baseline_evaluation_results.csv")
     results_df.to_csv(output_path, index=False)
     print(f"Evaluations saved to {output_path}.")
     
@@ -173,7 +175,7 @@ def main():
         "high_deviation_example": high_sample
     }
     
-    with open(r"e:\Desktop\paid\data\processed\baseline_samples.json", "w") as f:
+    with open(os.path.join(processed_dir, "baseline_samples.json"), "w") as f:
         json.dump(report_samples, f, indent=4, default=str)
 
 if __name__ == "__main__":

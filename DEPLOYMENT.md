@@ -8,7 +8,7 @@ Advanced Behavioral Intrusion Detection & Lateral Movement Intelligence.
 | Layer | Recommended Host | Config File |
 | :--- | :--- | :--- |
 | Frontend (Angular 21 SPA) | **Vercel** or **Netlify** (or Nginx) | [frontend/vercel.json](frontend/vercel.json), [frontend/netlify.toml](frontend/netlify.toml), [frontend/nginx.conf](frontend/nginx.conf) |
-| Backend (FastAPI + scikit-learn) | **Render** or **Railway** (Docker) | [Dockerfile](Dockerfile), [render.yaml](render.yaml), [Procfile](Procfile) |
+| Backend (FastAPI + scikit-learn) | **Render** or **Railway** (Docker) | [backend/Dockerfile](backend/Dockerfile), [render.yaml](render.yaml), [backend/Procfile](backend/Procfile) |
 | Database | **MongoDB Atlas** (`cluster0.l9jmpd5.mongodb.net`) | Backend env var `MONGODB_URI` |
 
 ---
@@ -23,6 +23,7 @@ Advanced Behavioral Intrusion Detection & Lateral Movement Intelligence.
    ```
 4. Verify connectivity locally (without printing secrets):
    ```powershell
+   cd backend
    python -c "from src.database import Database; print(Database().verify_connection())"
    ```
 5. Check the printed `counts` for `network_events`, `alerts`, and `host_baselines`. Switching to a fresh Atlas cluster does **not** automatically migrate local records.
@@ -32,15 +33,15 @@ Advanced Behavioral Intrusion Detection & Lateral Movement Intelligence.
 ## 2. Backend Deployment (Render / Railway / Docker)
 
 ### Option A: Render (Blueprint via `render.yaml`)
-1. Initialize a Git repository (confirm `.env` is ignored by `.gitignore`) and push to GitHub/GitLab.
-2. In Render → **New → Blueprint** → select the repository. Render reads `render.yaml` and builds `Dockerfile`.
+1. Initialize a Git repository (confirm `backend/.env` is ignored by `.gitignore`) and push to GitHub/GitLab.
+2. In Render → **New → Blueprint** → select the repository. Render reads `render.yaml` (with `rootDir: backend`) and builds `backend/Dockerfile`.
 3. Set the required secret environment variables in Render Dashboard:
    - `MONGODB_URI` = your Atlas URI (real credentials, rotated password)
    - `CORS_ALLOWED_ORIGINS` = `https://<your-frontend-domain>` (no trailing slash, never `*`)
 4. Confirm health check passes: `GET https://<your-backend-domain>/api/health` → HTTP `200`, `{"status":"ok","service":"netraxis-api","database":"connected"}`.
 
 ### Option B: Railway / Procfile
-Use `Dockerfile` (recommended) or `Procfile`:
+Use `backend/Dockerfile` (root directory `backend/`) or `backend/Procfile`:
 ```bash
 uvicorn src.api:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --workers 1
 ```
@@ -89,8 +90,9 @@ SPA fallback rewrites ensure refreshing `/login`, `/dashboard`, `/alerts`, `/net
 
 > Rotate all previously shared passwords before going live. Never commit passwords or store them in frontend files.
 
-Run once against the production `MONGODB_URI` (via your host shell or locally with Atlas URI set in environment):
+Run once against the production `MONGODB_URI` (via your host shell or locally from `backend/` with Atlas URI set in environment):
 ```bash
+cd backend
 python src/seed_users.py
 ```
 Provide strong unique passwords via `NETRAXIS_SEED_NIKHIL_PASSWORD`, `NETRAXIS_SEED_ADMIN_PASSWORD`, and `NETRAXIS_SEED_ANALYST_PASSWORD` (or answer the interactive `getpass` prompts). The script is idempotent and skips existing usernames. All accounts share the same NETRAXIS dashboard with no roles.
@@ -101,12 +103,13 @@ Provide strong unique passwords via `NETRAXIS_SEED_NIKHIL_PASSWORD`, `NETRAXIS_S
 
 ```powershell
 # Backend tests
+cd backend
 python -m pytest -v
 
 # Backend production-style start (single worker, no reload)
 python -m uvicorn src.api:app --host 0.0.0.0 --port 8000 --workers 1
 
-# Frontend production build & tests
+# Frontend production build & tests (from repo root)
 npm --prefix frontend run build
 npm --prefix frontend test -- --watch=false
 ```

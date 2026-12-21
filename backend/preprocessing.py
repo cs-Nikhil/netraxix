@@ -120,8 +120,9 @@ def transform_and_encode(df):
     return df
 
 def main():
-    raw_dir = r"e:\Desktop\paid\data\raw"
-    processed_dir = r"e:\Desktop\paid\data\processed"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    raw_dir = os.path.join(base_dir, "data", "raw")
+    processed_dir = os.path.join(base_dir, "data", "processed")
     
     print("Loading data...")
     df = load_batches(raw_dir)

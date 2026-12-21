@@ -103,7 +103,9 @@ def evaluate_predictions(y_true, predictions):
     return calculate_metrics(y_true, [p["anomaly_score"] for p in predictions], 0.0)
 
 def main():
-    input_path = r"e:\Desktop\paid\data\processed\engineered_dataset.csv"
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    processed_dir = os.path.join(backend_dir, "data", "processed")
+    input_path = os.path.join(processed_dir, "engineered_dataset.csv")
     print(f"Loading data from {input_path}...")
     df = pd.read_csv(input_path)
     
@@ -145,14 +147,14 @@ def main():
     print(json.dumps(metrics, indent=4))
     
     # 6. Save the model
-    model_path = r"e:\Desktop\paid\src\anomaly_detector.pkl"
+    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anomaly_detector.pkl")
     detector.save(model_path)
     print(f"\nModel saved to {model_path}")
     
     # Save metrics to a file for reporting
-    with open(r"e:\Desktop\paid\data\processed\ml_metrics.json", "w") as f:
+    with open(os.path.join(processed_dir, "ml_metrics.json"), "w") as f:
         json.dump(metrics, f, indent=4)
-    validation_table.to_csv(r"e:\Desktop\paid\data\processed\ml_threshold_sweep.csv", index=False)
+    validation_table.to_csv(os.path.join(processed_dir, "ml_threshold_sweep.csv"), index=False)
 
 if __name__ == "__main__":
     main()

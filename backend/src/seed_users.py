@@ -65,7 +65,8 @@ def seed_initial_users(auth_service: AuthService, accounts: dict[str, str] | Non
 
 
 def main() -> int:
-    load_dotenv()
+    env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
+    load_dotenv(env_path)
     db = Database()
     auth_service = AuthService(db.db)
 

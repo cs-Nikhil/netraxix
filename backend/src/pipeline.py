@@ -24,7 +24,8 @@ def run_pipeline():
     db.clear_all()
     
     print("Loading Raw Data...")
-    raw_dir = r"e:\Desktop\paid\data\raw"
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    raw_dir = os.path.join(backend_dir, "data", "raw")
     df = load_batches(raw_dir)
     
     print("Phase 2: Cleaning Data...")
@@ -50,7 +51,7 @@ def run_pipeline():
     db.insert_baselines(baseline_docs)
     
     print("Phase 5: ML Anomaly Detection...")
-    model_path = r"e:\Desktop\paid\src\anomaly_detector.pkl"
+    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anomaly_detector.pkl")
     ml_model = AnomalyDetector.load(model_path)
     ml_preds = ml_model.predict(df)
     df['ml_is_anomaly'] = [p['is_anomaly'] for p in ml_preds]

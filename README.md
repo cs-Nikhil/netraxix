@@ -8,7 +8,7 @@ Advanced Behavioral Intrusion Detection & Lateral Movement Intelligence.
 
 NETRAXIS is a behavioral intrusion detection system designed to analyze synthetic network flow data, detect anomalies, identify likely lateral-movement activity, and present findings in an **Angular-based Analyst Dashboard** powered by a **FastAPI REST API** and **MongoDB Atlas** database.
 
-The system reads CSV batches from the `data/raw` folder, cleans and normalizes the records, creates rolling behavioral features, learns per-host baselines, applies an Isolation Forest model, evaluates lateral-movement heuristics, calculates a normalized risk score, stores the results in MongoDB, and presents live security analytics in an Angular SPA.
+The system reads CSV batches from the `backend/data/raw` folder, cleans and normalizes the records, creates rolling behavioral features, learns per-host baselines, applies an Isolation Forest model, evaluates lateral-movement heuristics, calculates a normalized risk score, stores the results in MongoDB, and presents live security analytics in an Angular SPA.
 
 ## Problem Statement
 
@@ -25,23 +25,23 @@ The system detects East-West lateral movement in enterprise network traffic. It 
 ```text
 [ Raw Network CSVs ]
         ↓
-[ preprocessing.py ]          (Data Validation & Cleaning)
+[ backend/preprocessing.py ]          (Data Validation & Cleaning)
         ↓
-[ src/feature_engineering.py ] (15-min Rolling Temporal Features)
+[ backend/src/feature_engineering.py ] (15-min Rolling Temporal Features)
         ↓
-[ src/baseline.py ]            (Median / MAD Host Baselines)
+[ backend/src/baseline.py ]            (Median / MAD Host Baselines)
         ↓
-[ src/anomaly_detector.py ]    (Isolation Forest ML Model)
+[ backend/src/anomaly_detector.py ]    (Isolation Forest ML Model)
         ↓
-[ src/lateral_movement.py ]    (East-West Pivot Heuristics)
+[ backend/src/lateral_movement.py ]    (East-West Pivot Heuristics)
         ↓
-[ src/risk_scoring.py ]        (0-100 Risk Aggregation & Triaging)
+[ backend/src/risk_scoring.py ]        (0-100 Risk Aggregation & Triaging)
         ↓
-[ src/database.py ]            (MongoDB Bulk Persistence)
+[ backend/src/database.py ]            (MongoDB Bulk Persistence)
         ↓
 [ MongoDB (`ids_project`) ]
         ↓
-[ FastAPI REST API (`src/api.py`) ]  (Port 8000)
+[ FastAPI REST API (`backend/src/api.py`) ]  (Port 8000)
         ↓
 [ Angular Frontend (`frontend/`) ]   (Port 4200)
 ```
@@ -99,30 +99,32 @@ The page provides summary cards, Chart.js classification/risk/source/port charts
 
 ### Environment Variables
 
-Copy `.env.example` to `.env` (never commit `.env`) and configure your real credentials:
+Copy `backend/.env.example` to `backend/.env` (never commit `.env`) and configure your real credentials:
 
 ```text
-MONGO_URI=mongodb+srv://<DB_USERNAME>:<NEW_PASSWORD>@cluster0.l9jmpd5.mongodb.net/ids_project?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://<DB_USERNAME>:<NEW_PASSWORD>@cluster0.l9jmpd5.mongodb.net/ids_project?retryWrites=true&w=majority
 MONGO_DB_NAME=ids_project
 MONGO_TIMEOUT_MS=10000
 ```
 
-Both `MONGO_URI` (existing convention) and `MONGODB_URI` are accepted by `src/database.py`. If `MONGO_DB_NAME` is set it takes precedence; otherwise the database name is parsed from the URI path (defaulting to `ids_project`). Authentication cookie, CSRF, rate-limit, and CORS settings are documented in `.env.example`.
+Both `MONGODB_URI` and `MONGO_URI` are accepted by `backend/src/database.py`. If `MONGO_DB_NAME` is set it takes precedence; otherwise the database name is parsed from the URI path (defaulting to `ids_project`). Authentication cookie, CSRF, rate-limit, and CORS settings are documented in `backend/.env.example`.
 
 Provision the initial username/password accounts (idempotent; skips existing usernames; Argon2id hashed; no roles):
 
 ```bash
+cd backend
 python src/seed_users.py
 ```
 
-Or manage individual accounts with `python src/manage_users.py create-user --username admin`.
+Or manage individual accounts with `python src/manage_users.py create-user --username admin` (run from `backend/`).
 
 ### 2. Install Dependencies
 ```bash
-# Install Python dependencies
+# Install Python backend dependencies
+cd backend
 pip install -r requirements.txt
 
-# Install Angular dependencies
+# Install Angular frontend dependencies (in a new terminal)
 cd frontend
 npm install
 ```
@@ -130,14 +132,16 @@ npm install
 ### 3. Run the Data Pipeline
 Populate MongoDB with the synthetic dataset (100,000 records):
 ```bash
+cd backend
 python src/pipeline.py
 ```
 
 ### 4. Start the FastAPI Backend Server
 ```bash
+cd backend
 python -m uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
 ```
-The API server will run at `http://localhost:8000`. API documentation is available at `http://localhost:8000/docs`.
+The API server will run at `http://localhost:8000`. API documentation is available at `http://localhost:8000/docs` when `ENABLE_API_DOCS=true`.
 
 ### 5. Start the Angular Frontend
 In a new terminal:
@@ -150,35 +154,67 @@ The Angular dashboard will open automatically in your browser at `http://localho
 ## Project Structure
 
 ```text
-paid/
-├── .env
-├── .env.example
-├── README.md
-├── requirements.txt
-├── preprocessing.py
-├── data/
-│   ├── raw/
-│   └── processed/
-├── frontend/                  # Angular 21 Application
+NETRAXIS/
+├── backend/                     # FastAPI, ML Engine, Data & Tests
+│   ├── .env                     # Local secrets (gitignored)
+│   ├── .env.example
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── Procfile
+│   ├── preprocessing.py
+│   ├── requirements.txt
+│   ├── analysis_output/         # EDA results and plots
+│   ├── data/
+│   │   ├── raw/
+│   │   └── processed/
+│   ├── dataset/                 # Raw batch CSV archive
+│   ├── docs/                    # Phase & ML analysis reports
+│   ├── src/
+│   │   ├── api.py               # FastAPI REST Server
+│   │   ├── auth.py              # Argon2id Auth, Sessions, CSRF, Rate Limit
+│   │   ├── database.py          # MongoDB Abstraction Layer
+│   │   ├── alert_manager.py
+│   │   ├── anomaly_detector.py
+│   │   ├── anomaly_detector.pkl
+│   │   ├── baseline.py
+│   │   ├── csv_analysis.py
+│   │   ├── dashboard.py
+│   │   ├── evaluation.py
+│   │   ├── feature_engineering.py
+│   │   ├── lateral_movement.py
+│   │   ├── manage_users.py
+│   │   ├── pipeline.py
+│   │   ├── risk_scoring.py
+│   │   └── seed_users.py
+│   └── tests/
+│       ├── test_auth.py
+│       ├── test_csv_analysis.py
+│       ├── test_evaluation.py
+│       └── test_risk_scoring.py
+├── frontend/                    # Angular 21 Application
+│   ├── public/
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── services/api.service.ts
-│   │   │   ├── app.ts
-│   │   │   ├── app.html
-│   │   │   └── app.css
+│   │   │   ├── config/
+│   │   │   ├── guards/
+│   │   │   ├── interceptors/
+│   │   │   ├── pages/
+│   │   │   ├── services/
+│   │   │   ├── shared/
+│   │   │   ├── app.routes.ts
+│   │   │   ├── app.spec.ts
+│   │   │   ├── auth.spec.ts
+│   │   │   └── app.ts
+│   │   ├── environments/
 │   │   └── main.ts
-│   └── package.json
-├── src/
-│   ├── api.py                 # FastAPI REST Server
-│   ├── database.py            # MongoDB Abstraction Layer
-│   ├── alert_manager.py
-│   ├── anomaly_detector.py
-│   ├── anomaly_detector.pkl
-│   ├── baseline.py
-│   ├── feature_engineering.py
-│   ├── lateral_movement.py
-│   ├── pipeline.py
-│   └── risk_scoring.py
-└── tests/
-    └── test_risk_scoring.py
+│   ├── angular.json
+│   ├── netlify.toml
+│   ├── nginx.conf
+│   ├── package.json
+│   └── vercel.json
+├── .gitignore
+├── DEPLOYMENT.md
+├── README.md
+├── render.yaml
+└── run.md
 ```

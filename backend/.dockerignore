@@ -6,17 +6,15 @@
 .git/
 .gitignore
 
-# Frontend and local artifacts
-frontend/
+# Local data and artifacts
 data/
 dataset/
 analysis_output/
+docs/
 tests/
 .pytest_cache/
 __pycache__/
 *.py[cod]
-src.zip
 *.md
 Dockerfile
-render.yaml
 Procfile

@@ -129,8 +129,10 @@ def generate_behavioral_features(df):
     return df
 
 def main():
-    input_path = r"e:\Desktop\paid\data\processed\processed_dataset.csv"
-    output_path = r"e:\Desktop\paid\data\processed\engineered_dataset.csv"
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    processed_dir = os.path.join(backend_dir, "data", "processed")
+    input_path = os.path.join(processed_dir, "processed_dataset.csv")
+    output_path = os.path.join(processed_dir, "engineered_dataset.csv")
     
     print(f"Loading {input_path}...")
     df = pd.read_csv(input_path)
@@ -152,7 +154,7 @@ def main():
         'Source_IP', 'Timestamp', 'Connection_Count_15m', 'Unique_Destinations_15m',
         'New_Destinations_15m', 'Internal_Connection_Count_15m', 'Port_Diversity_15m', 'Label'
     ]
-    df_engineered[sample_cols].head(10).to_csv(r"e:\Desktop\paid\data\processed\engineered_sample.csv", index=False)
+    df_engineered[sample_cols].head(10).to_csv(os.path.join(processed_dir, "engineered_sample.csv"), index=False)
 
     print("Phase 3 Complete.")
 

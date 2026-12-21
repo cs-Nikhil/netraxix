@@ -14,7 +14,7 @@ All commands below are for Windows PowerShell. The project uses:
 ### 1. Create the Python environment and install backend dependencies
 
 ```powershell
-cd E:\Desktop\paid
+cd E:\Desktop\paid\backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -40,19 +40,20 @@ Open three separate PowerShell terminals and run the commands below.
 
 ### Terminal 1 - MongoDB Atlas Configuration (or Local MongoDB)
 
-Configure your backend `.env` file (copied from `.env.example`, excluded by `.gitignore`):
+Configure your `backend\.env` file (copied from `backend\.env.example`, excluded by `.gitignore`):
 
 ```text
-MONGO_URI=mongodb+srv://<DB_USERNAME>:<NEW_PASSWORD>@cluster0.l9jmpd5.mongodb.net/ids_project?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://<DB_USERNAME>:<NEW_PASSWORD>@cluster0.l9jmpd5.mongodb.net/ids_project?retryWrites=true&w=majority
 MONGO_DB_NAME=ids_project
 MONGO_TIMEOUT_MS=10000
 ```
 
-Both `MONGO_URI` and `MONGODB_URI` are supported. Ensure your IP address is allowed in MongoDB Atlas Network Access and never commit real credentials.
+Both `MONGODB_URI` and `MONGO_URI` are supported. Ensure your IP address is allowed in MongoDB Atlas Network Access and never commit real credentials.
 
 Verify connectivity safely (without printing credentials):
 
 ```powershell
+cd E:\Desktop\paid\backend
 python -c "from src.database import Database; print(Database().verify_connection())"
 ```
 
@@ -66,7 +67,7 @@ Get-Service MongoDB
 ### Terminal 2 - FastAPI backend server
 
 ```powershell
-cd E:\Desktop\paid
+cd E:\Desktop\paid\backend
 .\.venv\Scripts\Activate.ps1
 python -m uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -98,7 +99,7 @@ npm start
 Run this once after starting MongoDB, or whenever the source dataset needs to be rebuilt:
 
 ```powershell
-cd E:\Desktop\paid
+cd E:\Desktop\paid\backend
 .\.venv\Scripts\Activate.ps1
 python src\pipeline.py
 ```
@@ -118,7 +119,7 @@ For normal subsequent runs:
 2. Start the backend in Terminal 2:
 
    ```powershell
-   cd E:\Desktop\paid
+   cd E:\Desktop\paid\backend
    .\.venv\Scripts\Activate.ps1
    python -m uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
    ```
@@ -184,7 +185,7 @@ Protocol, Flow_Duration, Total_Packets, Total_Bytes
 Backend tests:
 
 ```powershell
-cd E:\Desktop\paid
+cd E:\Desktop\paid\backend
 .\.venv\Scripts\Activate.ps1
 python -m pytest -q
 ```

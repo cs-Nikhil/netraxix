@@ -28,7 +28,8 @@ def _resolve_db_name(uri: str) -> str:
 
 class Database:
     def __init__(self):
-        load_dotenv()
+        env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
+        load_dotenv(env_path)
         self.uri = _resolve_mongo_uri()
         self.db_name = _resolve_db_name(self.uri)
         timeout_ms = int(os.getenv("MONGO_TIMEOUT_MS", "10000"))

@@ -821,8 +821,9 @@ def main():
         data = initial_data
 
     filtered_alerts = filter_alerts(df_alerts, source_ip, selected_levels, selected_types, min_score)
-    preprocessing_stats = load_json(os.path.join("data", "processed", "preprocessing_stats.json"))
-    ml_metrics = load_json(os.path.join("data", "processed", "ml_metrics.json"))
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    preprocessing_stats = load_json(os.path.join(backend_dir, "data", "processed", "preprocessing_stats.json"))
+    ml_metrics = load_json(os.path.join(backend_dir, "data", "processed", "ml_metrics.json"))
 
     st.markdown(
         """

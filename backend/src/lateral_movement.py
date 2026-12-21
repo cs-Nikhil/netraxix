@@ -98,8 +98,10 @@ def build_baselines(df, train_fraction=0.3):
     return baselines
 
 def main():
-    input_path = r"e:\Desktop\paid\data\processed\engineered_dataset.csv"
-    model_path = r"e:\Desktop\paid\src\anomaly_detector.pkl"
+    backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    processed_dir = os.path.join(backend_dir, "data", "processed")
+    input_path = os.path.join(processed_dir, "engineered_dataset.csv")
+    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anomaly_detector.pkl")
     
     print("Loading engineered dataset...")
     df = pd.read_csv(input_path)
@@ -167,7 +169,7 @@ def main():
         for r in sample_output['reasons']:
             print(f" * {r}")
             
-    with open(r"e:\Desktop\paid\data\processed\lm_sample.json", "w") as f:
+    with open(os.path.join(processed_dir, "lm_sample.json"), "w") as f:
         json.dump(sample_output, f, indent=4)
 
 if __name__ == "__main__":
