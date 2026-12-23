@@ -37,7 +37,7 @@ Advanced Behavioral Intrusion Detection & Lateral Movement Intelligence.
 2. In Render → **New → Blueprint** → select the repository. Render reads `render.yaml` (with `rootDir: backend`) and builds `backend/Dockerfile`.
 3. Set the required secret environment variables in Render Dashboard:
    - `MONGODB_URI` = your Atlas URI (real credentials, rotated password)
-   - `CORS_ALLOWED_ORIGINS` = `https://<your-frontend-domain>` (no trailing slash, never `*`)
+   - `CORS_ALLOWED_ORIGINS` = `https://netraxix.vercel.app` (no trailing slash, never `*`; preconfigured in `render.yaml`)
 4. Confirm health check passes: `GET https://<your-backend-domain>/api/health` → HTTP `200`, `{"status":"ok","service":"netraxis-api","database":"connected"}`.
 
 ### Option B: Railway / Procfile

@@ -23,6 +23,6 @@ services:
       - key: AUTH_COOKIE_SAMESITE
         value: lax
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: https://netraxix.vercel.app
       - key: LOG_LEVEL
         value: INFO
