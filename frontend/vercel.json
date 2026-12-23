@@ -20,15 +20,15 @@
       ]
     },
     {
-      "source": "/runtime-config.js",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
-      ]
-    },
-    {
       "source": "/(.*)\\.(js|css|woff2)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/runtime-config.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
       ]
     },
     {
@@ -39,6 +39,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://netraxix.onrender.com/api/:path*"
+    },
     {
       "source": "/((?!api/|previews/|runtime-config\\.js|favicon\\.ico|.*\\.(?:js|css|png|jpg|jpeg|svg|webp|woff2?|ico)).*)",
       "destination": "/index.html"
