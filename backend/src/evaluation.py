@@ -11,6 +11,11 @@ from typing import Dict, Iterable, Tuple
 import numpy as np
 import pandas as pd
 
+try:
+    from src.timestamp_utils import parse_timestamps
+except ModuleNotFoundError:
+    from timestamp_utils import parse_timestamps
+
 
 @dataclass(frozen=True)
 class SplitConfig:
@@ -39,7 +44,9 @@ def chronological_host_split(df: pd.DataFrame, config: SplitConfig = SplitConfig
         raise ValueError(f"Missing split columns: {sorted(missing)}")
 
     ordered = df.copy()
-    ordered["Timestamp"] = pd.to_datetime(ordered["Timestamp"], errors="raise")
+    ordered["Timestamp"] = parse_timestamps(ordered["Timestamp"])
+    if ordered["Timestamp"].isna().any():
+        raise ValueError("Invalid timestamps encountered while splitting dataset")
     ordered = ordered.sort_values(["Source_IP", "Timestamp"], kind="mergesort")
 
     parts = {"train": [], "validation": [], "test": []}

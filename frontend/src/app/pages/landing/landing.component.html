@@ -41,46 +41,51 @@
     </div>
   </header>
 
-  <!-- SECTION 1: HERO — 3D DIGITAL CITY -->
+  <!-- SECTION 1: HERO — SPLIT 3D CYBERSECURITY NETWORK ANIMATION -->
   <section id="hero" class="hero">
-    <div #heroCanvasHost class="hero-canvas" [class.fallback]="webglFallback()"></div>
-    <div class="hero-grid-fallback" *ngIf="webglFallback()" aria-hidden="true"></div>
-    <div class="hero-scrim" aria-hidden="true"></div>
+    <div class="hero-ambient" aria-hidden="true"></div>
+    <div class="hero-grid-fallback" aria-hidden="true"></div>
 
-    <div class="container hero-content">
-      <div class="eyebrow hero-reveal">
-        <span class="eyebrow-dot"></span>
-        NETRAXIS · DETECT. ANALYZE. INVESTIGATE.
-      </div>
-
-      <h1 class="hero-title hero-reveal">
-        <span>SEE BEYOND THE NETWORK.</span>
-        <span class="accent-line">DETECT HIDDEN THREATS.</span>
-      </h1>
-
-      <p class="hero-subtitle hero-reveal">
-        Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence — built to
-        analyze network behavior, identify anomalies, investigate suspicious communication
-        patterns, and detect potential lateral movement across network environments.
-      </p>
-
-      <div class="hero-actions hero-reveal">
-        <button type="button" class="btn-ghost" (click)="scrollToSection('capabilities')">
-          Explore Capabilities
-        </button>
-        <a routerLink="/login" class="btn-primary">
-          <span>Access Security Dashboard</span>
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M4.5 10h11M11 5.5l4.5 4.5L11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </a>
-      </div>
-
-      <div class="hero-stats hero-reveal">
-        <div class="stat-pill" *ngFor="let stat of heroStats">
-          <strong>{{ stat.value }}</strong>
-          <span>{{ stat.label }}</span>
+    <div class="container hero-split">
+      <div class="hero-content">
+        <div class="eyebrow hero-reveal">
+          <span class="eyebrow-dot"></span>
+          NETRAXIS · DETECT. ANALYZE. INVESTIGATE.
         </div>
+
+        <h1 class="hero-title hero-reveal">
+          <span>SEE BEYOND THE NETWORK.</span>
+          <span class="accent-line">DETECT HIDDEN THREATS.</span>
+        </h1>
+
+        <p class="hero-subtitle hero-reveal">
+          Advanced Behavioral Intrusion Detection &amp; Lateral Movement Intelligence — built to
+          analyze network behavior, identify anomalies, investigate suspicious communication
+          patterns, and detect potential lateral movement across network environments.
+        </p>
+
+        <div class="hero-actions hero-reveal">
+          <button type="button" class="btn-ghost" (click)="scrollToSection('capabilities')">
+            Explore Capabilities
+          </button>
+          <a routerLink="/login" class="btn-primary">
+            <span>Access Security Dashboard</span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4.5 10h11M11 5.5l4.5 4.5L11 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+        </div>
+
+        <div class="hero-stats hero-reveal">
+          <div class="stat-pill" *ngFor="let stat of heroStats">
+            <strong>{{ stat.value }}</strong>
+            <span>{{ stat.label }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual hero-reveal">
+        <app-hero-network-animation></app-hero-network-animation>
       </div>
     </div>
 

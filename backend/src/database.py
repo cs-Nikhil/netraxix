@@ -108,10 +108,34 @@ class Database:
         return self.events.count_documents({})
         
     def get_normal_events_count(self):
+        """Legacy KPI counter reading ground-truth dataset `Label == 'Normal'`."""
         return self.events.count_documents({"Label": "Normal"})
         
     def get_anomalies_count(self):
+        """Legacy KPI counter reading ground-truth dataset `Label != 'Normal'`."""
         return self.events.count_documents({"Label": {"$ne": "Normal"}})
+
+    def get_ground_truth_counts(self):
+        """Return explicit ground-truth dataset label counts from `network_events`."""
+        return {
+            "total_events": self.get_total_events_count(),
+            "normal_label_events": self.events.count_documents({"Label": "Normal"}),
+            "anomaly_label_events": self.events.count_documents({"Label": "Anomaly"}),
+            "lateral_movement_label_events": self.events.count_documents({"Label": "Potential_Lateral_Movement"}),
+        }
+
+    def get_prediction_counts(self):
+        """Return detection-engine prediction/alert counts strictly from generated `alerts`."""
+        return {
+            "total_alerts": self.get_alerts_count(),
+            "ml_flagged_alerts": self.get_alerts_count({"Anomaly_Score": True}),
+            "behavioral_anomaly_alerts": self.get_alerts_count({"Alert_Type": "Behavioral Anomaly"}),
+            "potential_lateral_movement_alerts": self.get_alerts_count({"Alert_Type": "Potential Lateral Movement"}),
+            "low_risk_alerts": self.get_alerts_count({"Risk_Level": "LOW"}),
+            "medium_risk_alerts": self.get_alerts_count({"Risk_Level": "MEDIUM"}),
+            "high_risk_alerts": self.get_alerts_count({"Risk_Level": "HIGH"}),
+            "critical_risk_alerts": self.get_alerts_count({"Risk_Level": "CRITICAL"}),
+        }
 
     def get_alerts_count(self, filters=None):
         filters = filters or {}

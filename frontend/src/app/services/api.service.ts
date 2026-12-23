@@ -96,6 +96,44 @@ export interface CsvSourceAnalysis {
   detection_reasons: string[];
   baseline_available: boolean;
   baseline_source: string;
+  baseline_confidence?: 'high' | 'medium' | 'low' | 'unavailable';
+}
+
+export interface CsvScoreDiagnostics {
+  ml_min_score: number | null;
+  ml_max_score: number | null;
+  ml_mean_score: number | null;
+  ml_flagged_rate: number;
+}
+
+export interface CsvBinaryMetrics {
+  confusion_matrix: { TN: number; FP: number; FN: number; TP: number };
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  false_positive_rate: number;
+  false_negative_rate: number;
+}
+
+export interface CsvPerClassRate {
+  label: string;
+  count: number;
+  ml_flagged_rate: number;
+  lm_flagged_rate: number;
+  alert_rate: number;
+  high_critical_rate: number;
+  normal_classified_rate: number;
+}
+
+export interface CsvGroundTruthEvaluation {
+  available: boolean;
+  evaluated_rows: number;
+  label_counts: Record<string, number>;
+  ml_binary_metrics: CsvBinaryMetrics | null;
+  combined_alert_metrics: CsvBinaryMetrics | null;
+  per_class_rates: CsvPerClassRate[];
+  note: string;
 }
 
 export interface CsvDestinationAnalysis {
@@ -149,9 +187,26 @@ export interface CsvAnalysisResponse {
   top_destination_ips: Array<{ ip: string; count: number }>;
   port_distribution: Array<{ port: number; count: number }>;
   timeline: CsvTimelineItem[];
+  score_diagnostics?: CsvScoreDiagnostics;
+  ground_truth_evaluation?: CsvGroundTruthEvaluation;
   records: Array<Record<string, unknown>>;
   alerts: AlertItem[];
   warnings: string[];
+}
+
+export interface CsvJobStatus {
+  job_id: string;
+  filename: string;
+  mode: 'historical' | 'file-only';
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  stage: string;
+  progress_pct: number;
+  processed_rows: number;
+  total_rows: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
 }
 
 @Injectable({
@@ -221,11 +276,23 @@ export class ApiService {
     return this.http.get<AlertItem>(`${this.baseUrl}/alerts/${alertId}`);
   }
 
-  analyzeCsv(file: File, mode: 'historical' | 'file-only' = 'historical', includeRecords = false): Observable<CsvAnalysisResponse> {
+  startCsvAnalysis(file: File, mode: 'historical' | 'file-only' = 'historical', includeRecords = false): Observable<CsvJobStatus> {
     const body = new FormData();
     body.append('file', file, file.name);
     body.append('mode', mode);
     body.append('include_records', String(includeRecords));
-    return this.http.post<CsvAnalysisResponse>(`${this.baseUrl}/analyze-csv`, body);
+    return this.http.post<CsvJobStatus>(`${this.baseUrl}/analyze-csv`, body);
+  }
+
+  getCsvJobStatus(jobId: string): Observable<CsvJobStatus> {
+    return this.http.get<CsvJobStatus>(`${this.baseUrl}/analyze-csv/jobs/${encodeURIComponent(jobId)}`);
+  }
+
+  getCsvJobResult(jobId: string): Observable<CsvAnalysisResponse> {
+    return this.http.get<CsvAnalysisResponse>(`${this.baseUrl}/analyze-csv/jobs/${encodeURIComponent(jobId)}/result`);
+  }
+
+  cancelCsvJob(jobId: string): Observable<CsvJobStatus> {
+    return this.http.post<CsvJobStatus>(`${this.baseUrl}/analyze-csv/jobs/${encodeURIComponent(jobId)}/cancel`, {});
   }
 }

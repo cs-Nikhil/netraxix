@@ -5,6 +5,11 @@ import numpy as np
 import ipaddress
 import json
 
+try:
+    from src.timestamp_utils import parse_timestamps
+except ModuleNotFoundError:  # Support running preprocessing.py directly from backend/
+    from timestamp_utils import parse_timestamps
+
 def load_batches(source_dir):
     """Loads all CSV batches from the directory and adds a Batch_ID."""
     all_dfs = []
@@ -25,8 +30,16 @@ def is_valid_ip(ip):
     try:
         ipaddress.ip_address(str(ip).strip())
         return True
-    except:
+    except Exception:
         return False
+
+
+def _validate_ip_series(series: pd.Series) -> pd.Series:
+    """Validate IP strings via unique-value caching (orders of magnitude faster on large CSVs)."""
+    uniques = series.unique()
+    valid_map = {val: is_valid_ip(val) for val in uniques}
+    return series.map(valid_map).fillna(False).astype(bool)
+
 
 def clean_data(df):
     """Performs data cleaning based on Phase 2 requirements."""
@@ -43,17 +56,17 @@ def clean_data(df):
     df = df.drop_duplicates()
     stats['after_drop_duplicates'] = len(df)
     
-    # 3. Validate IPs
+    # 3. Validate IPs (cached over unique values for speed and low memory)
     df['Source_IP'] = df['Source_IP'].astype(str).str.strip()
     df['Destination_IP'] = df['Destination_IP'].astype(str).str.strip()
-    valid_src = df['Source_IP'].apply(is_valid_ip)
-    valid_dst = df['Destination_IP'].apply(is_valid_ip)
+    valid_src = _validate_ip_series(df['Source_IP'])
+    valid_dst = _validate_ip_series(df['Destination_IP'])
     df = df[valid_src & valid_dst]
     stats['after_ip_validation'] = len(df)
 
     # 4. Validate Ports (0-65535)
-    df['Source_Port'] = pd.to_numeric(df['Source_Port'], errors='coerce').fillna(0).astype(int)
-    df['Destination_Port'] = pd.to_numeric(df['Destination_Port'], errors='coerce').fillna(0).astype(int)
+    df['Source_Port'] = pd.to_numeric(df['Source_Port'], errors='coerce').fillna(0).astype(np.int32)
+    df['Destination_Port'] = pd.to_numeric(df['Destination_Port'], errors='coerce').fillna(0).astype(np.int32)
     valid_sport = df['Source_Port'].between(0, 65535)
     valid_dport = df['Destination_Port'].between(0, 65535)
     df = df[valid_sport & valid_dport]
@@ -67,16 +80,19 @@ def clean_data(df):
     df.loc[~df['Protocol'].isin(['TCP', 'UDP']), 'Protocol'] = 'TCP'
     stats['after_protocol_validation'] = len(df)
 
-    # 6. Validate Timestamps
-    df['Timestamp'] = pd.to_datetime(df['Timestamp'], errors='coerce')
+    # 6. Validate Timestamps (supports YYMMDDHHMMSS, YYYYMMDDHHMMSS, ISO 8601, valid epoch s/ms)
+    before_ts = len(df)
+    df['Timestamp'] = parse_timestamps(df['Timestamp'])
     df = df.dropna(subset=['Timestamp'])
+    stats['invalid_timestamps_removed'] = before_ts - len(df)
     stats['after_timestamp_validation'] = len(df)
 
     # 7. Handle Infinite and Invalid Numerical Values
     # Replace inf with nan, then drop rows with nan to ensure clean numerical data
     num_cols = df.select_dtypes(include=[np.number]).columns
-    df[num_cols] = df[num_cols].replace([np.inf, -np.inf], np.nan)
-    df = df.dropna(subset=num_cols)
+    if len(num_cols) > 0:
+        finite_mask = np.isfinite(df[num_cols].to_numpy(dtype=np.float64, na_value=np.nan)).all(axis=1)
+        df = df[finite_mask]
     
     # Check for illogical negative values in specific columns
     if 'Flow_Duration' in df.columns:
@@ -92,8 +108,11 @@ def clean_data(df):
     print(f"Removed rows: {stats['removed_rows']}")
     
     # Class imbalance check
-    label_counts = df['Label'].value_counts().to_dict()
-    stats['label_distribution'] = label_counts
+    if 'Label' in df.columns:
+        label_counts = df['Label'].value_counts().to_dict()
+        stats['label_distribution'] = {str(k): int(v) for k, v in label_counts.items()}
+    else:
+        stats['label_distribution'] = {}
     
     return df, stats
 

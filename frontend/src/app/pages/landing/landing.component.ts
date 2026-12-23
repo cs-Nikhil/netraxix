@@ -19,7 +19,7 @@ import {
   ProductPreviewComponent,
   ProductPreviewItem,
 } from './product-preview.component';
-import { mountCyberCityScene } from '../../shared/three/cyber-city-scene';
+import { HeroNetworkAnimationComponent } from './hero-network-animation.component';
 import {
   ChallengeViewMode,
   mountLateralMovementScene,
@@ -52,13 +52,18 @@ gsap.registerPlugin(ScrollTrigger);
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, CapabilityVisualComponent, ProductPreviewComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    CapabilityVisualComponent,
+    ProductPreviewComponent,
+    HeroNetworkAnimationComponent,
+  ],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.css',
 })
 export class LandingComponent implements AfterViewInit, OnDestroy {
   @ViewChild('landingRoot') landingRoot?: ElementRef<HTMLElement>;
-  @ViewChild('heroCanvasHost') heroCanvasHost?: ElementRef<HTMLElement>;
   @ViewChild('challengeCanvasHost') challengeCanvasHost?: ElementRef<HTMLElement>;
 
   readonly navScrolled = signal(false);
@@ -229,7 +234,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     },
   ];
 
-  private heroScene: DisposableScene | null = null;
   private challengeScene: DisposableScene | null = null;
   private gsapCtx: gsap.Context | null = null;
   private previewTimer: number | null = null;
@@ -260,15 +264,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     if (!webgl) {
       this.webglFallback.set(true);
     } else {
-      if (this.heroCanvasHost?.nativeElement) {
-        try {
-          this.heroScene = mountCyberCityScene(this.heroCanvasHost.nativeElement, {
-            reducedMotion: reduced,
-          });
-        } catch {
-          this.webglFallback.set(true);
-        }
-      }
       if (this.challengeCanvasHost?.nativeElement) {
         try {
           this.challengeScene = mountLateralMovementScene(this.challengeCanvasHost.nativeElement, {
@@ -290,17 +285,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
           stagger: 0.1,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
-        });
-
-        // Scroll-coupled camera dolly into the 3D digital city
-        ScrollTrigger.create({
-          trigger: '#hero',
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.6,
-          onUpdate: self => {
-            this.heroScene?.setScrollProgress?.(self.progress);
-          },
         });
 
         // Reveal sections & staggered cards
@@ -366,8 +350,6 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     }
     this.gsapCtx?.revert();
     this.gsapCtx = null;
-    this.heroScene?.dispose();
-    this.heroScene = null;
     this.challengeScene?.dispose();
     this.challengeScene = null;
   }

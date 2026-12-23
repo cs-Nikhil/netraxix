@@ -27,12 +27,9 @@ class RiskScorer:
         # 3. Normalize Lateral Movement Component (Caps at 100)
         lm_comp = min(100.0, (lm_score / self.max_expected_lm) * 100.0)
         
-        # 4. Compute Weighted Total
+        # 4. Compute Weighted Total (no blind 30.0 floor so isolated, uncorroborated
+        # ML outliers remain LOW rather than automatically generating MEDIUM alerts).
         raw_risk = (self.ml_weight * ml_comp) + (self.behavioral_weight * beh_comp) + (self.lm_weight * lm_comp)
-        
-        # When an ML anomaly is confirmed by the Isolation Forest detector, ensure minimum actionable triage risk (MEDIUM: >= 30.0)
-        if ml_is_anomaly and raw_risk < 30.0:
-            raw_risk = 30.0
 
         # Ensure hard bounds between 0 and 100
         risk_score = round(max(0.0, min(100.0, raw_risk)), 1)

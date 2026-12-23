@@ -1,6 +1,8 @@
 import logging
 import os
+import shutil
 import sys
+import tempfile
 from contextlib import asynccontextmanager
 from math import ceil
 from typing import Optional
@@ -24,11 +26,12 @@ from src.auth import (
 )
 from src.csv_analysis import (
     MAX_UPLOAD_BYTES,
+    SUPPORTED_MODES,
     CsvAnalysisError,
     CsvArtifactError,
-    analyze_dataframe,
-    load_baselines,
-    validate_csv_bytes,
+    CsvJobManager,
+    get_cached_detector,
+    validate_csv_file_envelope,
 )
 
 logging.basicConfig(
@@ -45,6 +48,14 @@ _enable_docs = _env_bool("ENABLE_API_DOCS", not is_production_env())
 async def lifespan(fastapi_app: FastAPI):
     if getattr(fastapi_app.state, "auth_service", None) is None:
         fastapi_app.state.auth_service = AuthService(db.db)
+    if getattr(fastapi_app.state, "csv_job_manager", None) is None:
+        fastapi_app.state.csv_job_manager = CsvJobManager()
+    # Pre-warm the cached Isolation Forest artifact once at startup so uploads don't reload it.
+    try:
+        get_cached_detector()
+        logger.info("Isolation Forest model artifact cached in memory (n_jobs=%s).", os.getenv("IDS_MODEL_N_JOBS", "1"))
+    except CsvArtifactError as exc:
+        logger.warning("Isolation Forest model artifact could not be preloaded: %s", exc)
     if is_production_env():
         if not fastapi_app.state.auth_service.config.cookie_secure:
             logger.warning("Production mode is active with AUTH_COOKIE_SECURE=false.")
@@ -68,6 +79,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if _enable_docs else None,
 )
 app.state.auth_service = AuthService(db.db)
+app.state.csv_job_manager = CsvJobManager()
 
 # Restrict CORS to explicit allowed origins so credentialed cookies are safe.
 app.add_middleware(
@@ -192,6 +204,15 @@ def get_kpis():
         "suspicious_hosts": len(top_ips)
     }
 
+
+@app.get("/api/kpis/breakdown", dependencies=[Depends(require_auth)])
+def get_kpis_breakdown():
+    """Explicitly separate ground-truth dataset Label counts from detection-engine prediction counts."""
+    return {
+        "ground_truth_labels": db.get_ground_truth_counts(),
+        "detection_predictions": db.get_prediction_counts(),
+    }
+
 @app.get("/api/risk-distribution", dependencies=[Depends(require_auth)])
 def get_risk_distribution():
     return db.get_risk_distribution()
@@ -221,50 +242,108 @@ def get_events_sample(limit: int = Query(500, ge=1, le=5000)):
     return db.get_events_sample(limit=limit)
 
 
-async def _read_csv_upload(upload: UploadFile) -> bytes:
-    """Read a bounded upload without creating a user-controlled filesystem path."""
+async def _stream_csv_upload_to_temp(upload: UploadFile) -> tuple[str, str]:
+    """Stream an uploaded CSV directly to a private temporary file without buffering it in RAM."""
     if not upload.filename or not upload.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=415, detail="Only .csv files are supported.")
-    chunks: list[bytes] = []
+    upload_dir = tempfile.mkdtemp(prefix="netraxis_upload_")
+    upload_path = os.path.join(upload_dir, "upload.csv")
     total = 0
     chunk_size = 1024 * 1024
-    while True:
-        chunk = await upload.read(chunk_size)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > MAX_UPLOAD_BYTES:
-            raise HTTPException(status_code=413, detail=f"The uploaded file exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.")
-        chunks.append(chunk)
-    return b"".join(chunks)
+    try:
+        with open(upload_path, "wb") as out_fh:
+            while True:
+                chunk = await upload.read(chunk_size)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"The uploaded file exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.",
+                    )
+                out_fh.write(chunk)
+    except Exception:
+        shutil.rmtree(upload_dir, ignore_errors=True)
+        raise
+    return upload_dir, upload_path
 
 
-@app.post("/api/analyze-csv", dependencies=[Depends(require_auth), Depends(require_csrf)])
+@app.post("/api/analyze-csv", status_code=202, dependencies=[Depends(require_auth), Depends(require_csrf)])
 async def analyze_csv(
+    request: Request,
     file: UploadFile = File(...),
     mode: str = Form("historical"),
     include_records: bool = Form(False),
 ):
-    """Analyze one CSV without inserting its rows into MongoDB."""
-    content = await _read_csv_upload(file)
+    """Queue a memory-efficient background CSV analysis job without writing rows to MongoDB."""
+    if mode not in SUPPORTED_MODES:
+        raise HTTPException(status_code=422, detail="Analysis mode must be 'historical' or 'file-only'.")
+
+    upload_dir, upload_path = await _stream_csv_upload_to_temp(file)
     try:
-        frame = validate_csv_bytes(file.filename, content)
-        historical_baselines = load_baselines(db, set(frame["Source_IP"].dropna().astype(str).unique())) if mode == "historical" else {}
-        return analyze_dataframe(
-            frame,
-            filename=file.filename or "upload.csv",
-            mode=mode,
-            historical_baselines=historical_baselines,
-            include_detail_data=include_records,
-        )
+        total_rows = validate_csv_file_envelope(file.filename, upload_path)
     except CsvAnalysisError as exc:
+        shutil.rmtree(upload_dir, ignore_errors=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except CsvArtifactError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:
-        # Do not expose stack traces, uploaded values, or connection details.
-        logger.error("CSV analysis failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=500, detail="CSV analysis could not be completed. Check the file schema and server logs.") from exc
+    except Exception:
+        shutil.rmtree(upload_dir, ignore_errors=True)
+        raise HTTPException(status_code=422, detail="The uploaded file could not be validated as CSV.")
+
+    job_manager: CsvJobManager = request.app.state.csv_job_manager
+    owner_user_id = str(request.state.auth_user["user_id"])
+    return job_manager.submit(
+        owner_user_id=owner_user_id,
+        filename=file.filename or "upload.csv",
+        mode=mode,
+        include_records=include_records,
+        upload_path=upload_path,
+        upload_dir=upload_dir,
+        total_rows=total_rows,
+        db=db,
+    )
+
+
+@app.get("/api/analyze-csv/jobs/{job_id}", dependencies=[Depends(require_auth)])
+def get_csv_analysis_job_status(job_id: str, request: Request):
+    """Return live progress metadata for a queued, running, completed, or failed CSV analysis job."""
+    job_manager: CsvJobManager = request.app.state.csv_job_manager
+    owner_user_id = str(request.state.auth_user["user_id"])
+    status_payload = job_manager.get_status(job_id, owner_user_id)
+    if status_payload is None:
+        raise HTTPException(status_code=404, detail="Analysis job not found or expired.")
+    return status_payload
+
+
+@app.post("/api/analyze-csv/jobs/{job_id}/cancel", dependencies=[Depends(require_auth), Depends(require_csrf)])
+def cancel_csv_analysis_job(job_id: str, request: Request):
+    """Cooperatively cancel a queued or running CSV analysis job owned by the current user."""
+    job_manager: CsvJobManager = request.app.state.csv_job_manager
+    owner_user_id = str(request.state.auth_user["user_id"])
+    status_payload = job_manager.cancel(job_id, owner_user_id)
+    if status_payload is None:
+        raise HTTPException(status_code=404, detail="Analysis job not found or expired.")
+    return status_payload
+
+
+@app.get("/api/analyze-csv/jobs/{job_id}/result", dependencies=[Depends(require_auth)])
+def get_csv_analysis_job_result(job_id: str, request: Request):
+    """Return the completed analysis result payload for a background CSV analysis job."""
+    job_manager: CsvJobManager = request.app.state.csv_job_manager
+    owner_user_id = str(request.state.auth_user["user_id"])
+    record = job_manager.get_record(job_id, owner_user_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Analysis job not found or expired.")
+    if record.status in ("queued", "running"):
+        raise HTTPException(status_code=409, detail="Analysis job is still in progress.")
+    if record.status == "cancelled":
+        raise HTTPException(status_code=409, detail="Analysis job was cancelled.")
+    if record.status == "failed":
+        raise HTTPException(
+            status_code=record.error_code or 500,
+            detail=record.error or "CSV analysis failed.",
+        )
+    return record.result
 
 @app.get("/api/alerts", dependencies=[Depends(require_auth)])
 def get_alerts(

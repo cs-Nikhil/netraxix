@@ -43,38 +43,67 @@ class AnomalyDetector:
             "n_estimators": n_estimators,
         }
 
+    def _validate_features(self, X):
+        missing = [col for col in self.features if col not in X.columns]
+        if missing:
+            raise ValueError(f"Missing required Isolation Forest features: {missing}")
+        frame = X[self.features].replace([np.inf, -np.inf], np.nan)
+        if frame.isna().any().any():
+            frame = frame.fillna(0.0)
+        return frame
+
     def fit(self, X):
-        """Fit the Isolation Forest model on the provided features."""
-        self.model.fit(X[self.features])
+        """Fit the Isolation Forest model on the provided normal-traffic features."""
+        clean_X = self._validate_features(X)
+        self.model.fit(clean_X)
         return self
 
     def decision_function(self, X):
-        return self.model.decision_function(X[self.features])
+        clean_X = self._validate_features(X)
+        return self.model.decision_function(clean_X)
+
+    def predict_arrays(self, X):
+        """Return vectorized `(scores, is_anomaly)` NumPy arrays without Python dict churn."""
+        clean_X = self._validate_features(X)
+        scores = np.asarray(self.model.decision_function(clean_X), dtype=np.float64)
+        if self.threshold is None:
+            preds = self.model.predict(clean_X)
+            is_anomaly = preds == -1
+        else:
+            is_anomaly = scores <= self.threshold
+        return scores, is_anomaly
+
+    @staticmethod
+    def score_diagnostics(scores, is_anomaly) -> dict:
+        """Compute summary diagnostics for anomaly scores and binary predictions."""
+        arr = np.asarray(scores, dtype=np.float64)
+        flags = np.asarray(is_anomaly, dtype=bool)
+        if len(arr) == 0:
+            return {"count": 0, "flagged_count": 0, "flagged_rate": 0.0, "min": None, "max": None, "mean": None, "median": None}
+        return {
+            "count": int(len(arr)),
+            "flagged_count": int(flags.sum()),
+            "flagged_rate": round(float(flags.mean()), 6),
+            "min": round(float(arr.min()), 6),
+            "max": round(float(arr.max()), 6),
+            "mean": round(float(arr.mean()), 6),
+            "median": round(float(np.median(arr)), 6),
+        }
 
     def predict(self, X):
         """
-        Predict anomalies. 
+        Predict anomalies.
         Returns a list of dictionaries with score and boolean flag.
         """
-        # decision_function: The anomaly score of the input samples.
-        # Lower scores indicate higher abnormality.
-        scores = self.decision_function(X)
-        
-        # predict: +1 for normal, -1 for anomaly
-        if self.threshold is None:
-            preds = self.model.predict(X[self.features])
-        else:
-            preds = np.where(scores <= self.threshold, -1, 1)
-        
-        results = []
-        for i in range(len(preds)):
-            results.append({
+        scores, is_anomaly = self.predict_arrays(X)
+        return [
+            {
                 "anomaly_score": float(scores[i]),
                 # True if anomaly (-1), False if normal (1)
-                "is_anomaly": bool(preds[i] == -1) 
-            })
-            
-        return results
+                "is_anomaly": bool(is_anomaly[i]),
+            }
+            for i in range(len(scores))
+        ]
 
     def save(self, path):
         """Save a module-stable artifact with model contract and metadata."""
@@ -83,19 +112,24 @@ class AnomalyDetector:
                      "config": self.config, "threshold": self.threshold}, path)
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, n_jobs: int | None = None):
         artifact = joblib.load(path)
         if isinstance(artifact, cls):
-            return artifact
-        if not isinstance(artifact, dict) or "model" not in artifact:
-            raise ValueError("Unsupported anomaly detector artifact")
-        detector = cls(contamination=artifact.get("config", {}).get("contamination", 0.01),
-                       random_state=artifact.get("config", {}).get("random_state", 42),
-                       n_estimators=artifact.get("config", {}).get("n_estimators", 100))
-        detector.model = artifact["model"]
-        if artifact.get("features") != detector.features:
-            raise ValueError("Artifact feature contract does not match detector")
-        detector.threshold = artifact.get("threshold")
+            detector = artifact
+        else:
+            if not isinstance(artifact, dict) or "model" not in artifact:
+                raise ValueError("Unsupported anomaly detector artifact")
+            detector = cls(contamination=artifact.get("config", {}).get("contamination", 0.01),
+                           random_state=artifact.get("config", {}).get("random_state", 42),
+                           n_estimators=artifact.get("config", {}).get("n_estimators", 100))
+            detector.model = artifact["model"]
+            if artifact.get("features") != detector.features:
+                raise ValueError("Artifact feature contract does not match detector")
+            detector.threshold = artifact.get("threshold")
+        # Default inference to single-threaded to avoid loky/joblib memory spikes on constrained hosts (e.g. Render 512 MB).
+        effective_n_jobs = n_jobs if n_jobs is not None else int(os.getenv("IDS_MODEL_N_JOBS", "1"))
+        if hasattr(detector.model, "n_jobs"):
+            detector.model.n_jobs = effective_n_jobs
         return detector
 
 def evaluate_predictions(y_true, predictions):
